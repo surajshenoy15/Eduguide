@@ -1,0 +1,35 @@
+
+# EduGuide local files and sensitive data
+.env
+.env.*
+!.env.example
+
+*.zip
+*.7z
+*.rar
+*.bak
+*.db
+*.sqlite
+*.sqlite3
+*.log
+*.xls
+*.xlsx
+*.pem
+*.key
+
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+node_modules/
+dist/
+dist-*/
+
+# Local admission data and verification artifacts
+/data/
+/EduGuide-AI/data/
+**/data/verification/
+**/data/uploads/
+**/backend/data/
+

@@ -1,0 +1,2076 @@
+{
+  "info": {
+    "name": "EduGuide AI — Postman Demo & Integration Tests",
+    "description": "Run Student Flow first in ENVIRONMENT=demo, then Admin Flow. Postman cookie jar stores session cookie for localhost. Admin upload requires manually choosing frontend/public/cutoff-template.csv; NEVER claim demo data is official. Demo payment endpoint is 404 in production. Phase 3: run paid Student Flow before the shortlist/compare folder; API reads only purchased report snapshots and enforces the 20-item shortlist limit. Phase 4: create chat session only after paid demo report, confirm owner-only history, and stream through internal Ollama. Set OLLAMA_URL and pull QWEN_MODEL before message tests. Phase 5: manually vetted mentors, private evidence, slots, requests, status changes and feedback. No public demo mentor records are added.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Student full flow (demo)",
+      "item": [
+        {
+          "name": "01 - Public config",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/config/public",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "config",
+                "public"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 2xx\",function(){pm.expect(pm.response.code).to.be.within(200,299)})"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02 - Request email OTP",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/otp/request",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "otp",
+                "request"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{student_email}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 2xx\",function(){pm.expect(pm.response.code).to.be.within(200,299)})",
+                  "if(pm.response.code===200){const j=pm.response.json();pm.collectionVariables.set(\"otp\",j.demo_code||\"123456\");}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03 - Verify OTP / create account",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/otp/verify",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "otp",
+                "verify"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{student_email}}\",\n  \"code\": \"{{otp}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 2xx\",function(){pm.expect(pm.response.code).to.be.within(200,299)})",
+                  "pm.test(\"Cookie issued\",()=>pm.expect(pm.cookies.has(\"eduguide_session\")).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04 - Student profile",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/me",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "me"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 2xx\",function(){pm.expect(pm.response.code).to.be.within(200,299)})"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05a - Fetch current legal document versions",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/v1/legal/documents"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Legal documents available\",()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200){const docs=pm.response.json().documents;pm.collectionVariables.set(\"terms_version\",docs.terms.version);pm.collectionVariables.set(\"privacy_version\",docs.privacy.version);}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05 - Create prediction request",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/predictions/draft",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "predictions",
+                "draft"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"exam\": \"KCET\",\n  \"rank\": 18000,\n  \"category\": \"GM\",\n  \"interests\": [\n    \"Semiconductors\"\n  ],\n  \"location\": \"Bengaluru\",\n  \"budget\": \"Any\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 2xx\",function(){pm.expect(pm.response.code).to.be.within(200,299)})",
+                  "if(pm.response.code===201)pm.collectionVariables.set(\"prediction_id\",pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "06 - Verify report is locked (expect 402)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/predictions/{{prediction_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "predictions",
+                "{{prediction_id}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Payment required\",()=>pm.response.to.have.status(402));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "06a - Record mandatory consent before Cashfree",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/legal/acceptances",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"prediction_id\": \"{{prediction_id}}\",\n  \"terms_version\": \"{{terms_version}}\",\n  \"privacy_version\": \"{{privacy_version}}\",\n  \"terms_accepted\": true,\n  \"disclaimer_ack\": true,\n  \"optional_email_opt_in\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Consent recorded\",()=>pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "07 - Create Cashfree or demo order",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/payments/create-order",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "payments",
+                "create-order"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"prediction_id\": \"{{prediction_id}}\",\n  \"phone\": \"9876543210\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 2xx\",function(){pm.expect(pm.response.code).to.be.within(200,299)})",
+                  "if(pm.response.code===200)pm.collectionVariables.set(\"order_id\",pm.response.json().order_id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "08 - DEMO ONLY: confirm simulated payment",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/payments/demo/confirm/{{order_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "payments",
+                "demo",
+                "confirm",
+                "{{order_id}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 2xx\",function(){pm.expect(pm.response.code).to.be.within(200,299)})"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "09 - Check payment status",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/payments/verify/{{order_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "payments",
+                "verify",
+                "{{order_id}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 2xx\",function(){pm.expect(pm.response.code).to.be.within(200,299)})",
+                  "pm.test(\"Paid\",()=>pm.expect(pm.response.json().status).to.eql(\"PAID\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "10 - Retrieve purchased report",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/predictions/{{prediction_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "predictions",
+                "{{prediction_id}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 2xx\",function(){pm.expect(pm.response.code).to.be.within(200,299)})",
+                  "pm.test(\"Has methodology\",()=>pm.expect(pm.response.json().result.methodology).to.exist);",
+                  "if(pm.response.code===200){const matches=pm.response.json().result.recommendations||[];matches.slice(0,3).forEach((r,i)=>pm.collectionVariables.set(\"programme_id_\"+(i+1),r.programme_id));}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "11 - Download report PDF",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/reports/{{prediction_id}}/pdf",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reports",
+                "{{prediction_id}}",
+                "pdf"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 PDF\",()=>pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "12 - List purchased reports",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/predictions",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "predictions"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 2xx\",function(){pm.expect(pm.response.code).to.be.within(200,299)})"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "13 - Career interests",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/career/interests",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "career",
+                "interests"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 2xx\",function(){pm.expect(pm.response.code).to.be.within(200,299)})"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "14 - Published technology topics",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/career/trends",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "career",
+                "trends"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 2xx\",function(){pm.expect(pm.response.code).to.be.within(200,299)})"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Admin data management",
+      "item": [
+        {
+          "name": "01 - Sign in as admin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/admin/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "admin",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{admin_email}}\",\n  \"password\": \"{{admin_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 2xx\",function(){pm.expect(pm.response.code).to.be.within(200,299)})"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02 - Admin overview",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/admin/overview",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "overview"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 2xx\",function(){pm.expect(pm.response.code).to.be.within(200,299)})"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03 - Import history",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/admin/imports",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "imports"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 2xx\",function(){pm.expect(pm.response.code).to.be.within(200,299)})"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04 - Upload cutoff template CSV (choose local file)",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{base_url}}/api/v1/admin/imports",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "imports"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": ""
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 2xx\",function(){pm.expect(pm.response.code).to.be.within(200,299)})",
+                  "if(pm.response.code===201)pm.collectionVariables.set(\"import_id\",pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05 - Legacy publish blocked (HTTP 410)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/admin/imports/{{import_id}}/publish",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "imports",
+                "{{import_id}}",
+                "publish"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 2xx\",function(){pm.expect(pm.response.code).to.be.within(200,299)})"
+                ]
+              }
+            }
+          ],
+          "description": "This route is intentionally disabled. Use the independently reviewed dataset endpoints below."
+        },
+        {
+          "name": "06 - Admin payments",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/admin/payments",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "payments"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 2xx\",function(){pm.expect(pm.response.code).to.be.within(200,299)})"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "07 - Admin students",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/admin/students",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "students"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 2xx\",function(){pm.expect(pm.response.code).to.be.within(200,299)})"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "08 - Admin trends",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/admin/trends",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "trends"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 2xx\",function(){pm.expect(pm.response.code).to.be.within(200,299)})"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "09 - Add research draft",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/admin/trends",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "trends"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"technology\": \"Example Research {{$randomInt}}\",\n  \"summary\": \"Illustrative admin reviewed research mapping, replace this with real sources before publishing.\",\n  \"branches\": [\n    \"ECE\"\n  ],\n  \"source_url\": \"https://openalex.org/\",\n  \"evidence_date\": \"2026-11-15\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 2xx\",function(){pm.expect(pm.response.code).to.be.within(200,299)})",
+                  "if(pm.response.code===201)pm.collectionVariables.set(\"trend_id\",pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "10 - Publish research draft",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/admin/trends/{{trend_id}}/publish",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "trends",
+                "{{trend_id}}",
+                "publish"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 2xx\",function(){pm.expect(pm.response.code).to.be.within(200,299)})"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "11 - Audit log",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/admin/audit-logs",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "audit-logs"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 2xx\",function(){pm.expect(pm.response.code).to.be.within(200,299)})"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "12 - Logout admin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/logout",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "logout"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 2xx\",function(){pm.expect(pm.response.code).to.be.within(200,299)})"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Verified admission sources (manual source review required)",
+      "item": [
+        {
+          "name": "01 - List verified datasets",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/admin/data/imports",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "data",
+                "imports"
+              ]
+            }
+          }
+        },
+        {
+          "name": "02 - Stage one exam/year/round file",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/admin/data/imports",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "data",
+                "imports"
+              ]
+            },
+            "description": "Manually choose a real CSV/XLSX file. Choose GENERAL or HK based on the original official document. No automatic verification.",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "quota",
+                  "value": "GENERAL",
+                  "type": "text"
+                },
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": ""
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Upload handled\", function () {pm.expect(pm.response.code).to.be.oneOf([201,422]);});",
+                  "if(pm.response.code===201) pm.collectionVariables.set(\"verified_source_id\",pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03 - Publishing before review is blocked",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/admin/data/imports/{{verified_source_id}}/publish",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "data",
+                "imports",
+                "{{verified_source_id}}",
+                "publish"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Review is mandatory\", function () {pm.response.to.have.status(409);});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04 - Review against original (fill real evidence; default rejected)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/admin/data/imports/{{verified_source_id}}/review",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "data",
+                "imports",
+                "{{verified_source_id}}",
+                "review"
+              ]
+            },
+            "description": "Human reviewer must fill exact URL, document SHA-256 and publication date, carefully verify rows and change confirmed to true. In production a different super admin must review.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"official_url\": \"https://cetonline.karnataka.gov.in/REPLACE_WITH_ACTUAL_OFFICIAL_PDF_URL\",\n  \"document_sha256\": \"REPLACE_WITH_ACTUAL_64_HEX_SHA256\",\n  \"publication_date\": \"2025-08-01\",\n  \"review_notes\": \"REPLACE: document year/round/category/rows manually checked against the original.\",\n  \"confirmed\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "05 - Publish only after human review",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/admin/data/imports/{{verified_source_id}}/publish",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "data",
+                "imports",
+                "{{verified_source_id}}",
+                "publish"
+              ]
+            },
+            "description": "Irreversible publication switch: previous versions remain stored, one version becomes current for the same exam/year/round/quota. Do not run on unverified data.",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Phase 2 — Legal & Guide",
+      "item": [
+        {
+          "name": "Legal — Current policies",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/v1/legal/documents"
+          },
+          "response": []
+        },
+        {
+          "name": "Legal — Accept current policies",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/legal/acceptances",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"prediction_id\": \"{{prediction_id}}\",\n  \"terms_version\": \"{{terms_version}}\",\n  \"privacy_version\": \"{{privacy_version}}\",\n  \"terms_accepted\": true,\n  \"disclaimer_ack\": true,\n  \"optional_email_opt_in\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Legal — My receipts",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/v1/legal/my-acceptances"
+          },
+          "response": []
+        },
+        {
+          "name": "Guide — Steps",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/v1/guide"
+          },
+          "response": []
+        },
+        {
+          "name": "Guide — FAQs",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/v1/guide/faqs"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Phase 3 — Saved programmes & comparison (run paid student flow first)",
+      "description": "Requires a purchased report, current student login cookie, and the first two programme IDs captured from Student Flow step 10. Never treat demo example results as real admission data.",
+      "item": [
+        {
+          "name": "01 - List my shortlist",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/v1/predictions/{{prediction_id}}/shortlist"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\",()=>pm.expect(pm.response.code).to.eql(200));",
+                  "pm.test(\"Starts with zero or more saved selections\",()=>pm.expect(pm.response.json().count).to.be.at.most(20));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02 - Save two programmes",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/predictions/{{prediction_id}}/shortlist",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"programme_ids\": [\n    \"{{programme_id_1}}\",\n    \"{{programme_id_2}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\",()=>pm.expect(pm.response.code).to.eql(200));",
+                  "pm.test(\"Saved exactly two\",()=>pm.expect(pm.response.json().programme_ids).to.have.length(2));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03 - Confirm saved choices",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/v1/predictions/{{prediction_id}}/shortlist"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\",()=>pm.expect(pm.response.code).to.eql(200));",
+                  "pm.test(\"Saved choices persisted\",()=>pm.expect(pm.response.json().programme_ids).to.have.length(2));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04 - Compare two programmes",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/predictions/{{prediction_id}}/compare",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"programme_ids\": [\n    \"{{programme_id_1}}\",\n    \"{{programme_id_2}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\",()=>pm.expect(pm.response.code).to.eql(200));",
+                  "pm.test(\"Compare 2\",()=>pm.expect(pm.response.json().count).to.eql(2));",
+                  "pm.test(\"Discloses data limits\",()=>pm.expect(pm.response.json().unverified_fields).to.include(\"Placements\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05 - Reject comparison with one programme",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/predictions/{{prediction_id}}/compare",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"programme_ids\": [\n    \"{{programme_id_1}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 422\",()=>pm.expect(pm.response.code).to.eql(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "06 - Reject unknown programme",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/predictions/{{prediction_id}}/shortlist",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"programme_ids\": [\n    \"unrecognized-programme-id\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 422\",()=>pm.expect(pm.response.code).to.eql(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "07 - Clear saved shortlist",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/predictions/{{prediction_id}}/shortlist",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"programme_ids\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\",()=>pm.expect(pm.response.code).to.eql(200));",
+                  "pm.test(\"Empty shortlist\",()=>pm.expect(pm.response.json().count).to.eql(0));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Phase 4 — Report-aware AI chat (requires paid report and enabled Ollama)",
+      "item": [
+        {
+          "name": "01 - Create or reopen own paid report chat",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "text/event-stream"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/chat/sessions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"prediction_id\": \"{{prediction_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Creates a private chat session\",()=>pm.expect(pm.response.code).to.eql(201));",
+                  "if(pm.response.code===201)pm.collectionVariables.set(\"chat_session_id\",pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02 - Fetch own chat history and source context",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/v1/chat/{{chat_session_id}}/history"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Owner-only history\",()=>pm.expect(pm.response.code).to.eql(200));",
+                  "if(pm.response.code===200)pm.test(\"Report metadata\",()=>pm.expect(pm.response.json().report_context).to.have.property(\"sources\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03 - Stream question from Qwen (manual, requires Ollama)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "text/event-stream"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/chat/{{chat_session_id}}/messages/stream",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"question\": \"How should I interpret the historical comparisons in my report?\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Streaming response or intentionally disabled\",()=>pm.expect([200,503]).to.include(pm.response.code));",
+                  "if(pm.response.code===200)pm.test(\"Response is SSE\",()=>pm.expect(pm.response.headers.get(\"Content-Type\")).to.contain(\"text/event-stream\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04 - Reject too-short chat question",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "text/event-stream"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/chat/{{chat_session_id}}/messages/stream",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"question\": \"x\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Invalid question rejected (or AI disabled)\",()=>pm.expect([422,503]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05 - Revisit chat history",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/v1/chat/{{chat_session_id}}/history"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Report history still accessible\",()=>pm.expect(pm.response.code).to.eql(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Phase 5 — Manually approved mentors & sessions (login and vet first)",
+      "description": "Authenticate via OTP (student & future mentor account) or admin login as relevant. Never fabricate verification or publish unvetted mentors. Admin profile creation requires an already OTP-verified email. Upload evidence with multipart/form-data manually then set mentor_evidence_id from its JSON id. Booking cannot reveal other user reports.",
+      "item": [
+        {
+          "name": "01 - Public verified mentor directory",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/mentors",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "mentors"
+              ]
+            }
+          }
+        },
+        {
+          "name": "02 - Admin: create pending mentor profile",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/admin/mentors",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "mentors"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"existing-otp-verified@example.org\",\n  \"name\": \"Verified full name\",\n  \"college\": \"Verified institution name\",\n  \"branch\": \"Verified engineering branch\",\n  \"bio\": \"Verified mentor experience and appropriate advisory boundaries.\",\n  \"expertise\": [\n    \"Branch exploration\"\n  ],\n  \"languages\": [\n    \"English\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.response.code >= 200 && pm.response.code < 300) pm.collectionVariables.set(\"mentor_id\", pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03 - Admin: view privately uploaded evidence",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/admin/mentors/{{mentor_id}}/evidence",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "mentors",
+                "{{mentor_id}}",
+                "evidence"
+              ]
+            }
+          }
+        },
+        {
+          "name": "04 - Admin: approve only after independent evidence review",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/admin/mentors/{{mentor_id}}/approve",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "mentors",
+                "{{mentor_id}}",
+                "approve"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"evidence_id\": \"{{mentor_evidence_id}}\",\n  \"identity_and_college_verified\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "05 - Mentor: offer availability",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/mentors/me/slots",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "mentors",
+                "me",
+                "slots"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"starts_at\": \"2026-12-05T10:00:00+05:30\",\n  \"ends_at\": \"2026-12-05T10:30:00+05:30\",\n  \"timezone\": \"Asia/Kolkata\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.response.code >= 200 && pm.response.code < 300) pm.collectionVariables.set(\"mentor_slot_id\", pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "06 - Student: request selected mentor slot",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/mentor-requests",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "mentor-requests"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mentor_id\": \"{{mentor_id}}\",\n  \"slot_id\": \"{{mentor_slot_id}}\",\n  \"topic\": \"Engineering branch and college selection\",\n  \"note\": \"I would like to understand programme differences.\",\n  \"share_report\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.response.code >= 200 && pm.response.code < 300) pm.collectionVariables.set(\"mentor_request_id\", pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "07 - Student: own bookings",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/mentor-requests/mine",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "mentor-requests",
+                "mine"
+              ]
+            }
+          }
+        },
+        {
+          "name": "08 - Mentor: assigned bookings only",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/mentor-requests/assigned",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "mentor-requests",
+                "assigned"
+              ]
+            }
+          }
+        },
+        {
+          "name": "09 - Mentor: confirm booking with private meeting URL",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/mentor-requests/{{mentor_request_id}}/decision",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "mentor-requests",
+                "{{mentor_request_id}}",
+                "decision"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"CONFIRMED\",\n  \"meeting_url\": \"https://meet.example.org/replace-with-private-link\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "10 - Student: cancel own booking",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/mentor-requests/{{mentor_request_id}}/cancel",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "mentor-requests",
+                "{{mentor_request_id}}",
+                "cancel"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "11 - Admin: session queue",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/admin/mentor-requests",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "mentor-requests"
+              ]
+            }
+          }
+        },
+        {
+          "name": "12 - Admin: complaint moderation",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/admin/mentor-requests/feedback",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "mentor-requests",
+                "feedback"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "otp",
+      "value": "123456"
+    },
+    {
+      "key": "prediction_id",
+      "value": ""
+    },
+    {
+      "key": "order_id",
+      "value": ""
+    },
+    {
+      "key": "import_id",
+      "value": ""
+    },
+    {
+      "key": "trend_id",
+      "value": ""
+    },
+    {
+      "key": "programme_id_1",
+      "value": ""
+    },
+    {
+      "key": "programme_id_2",
+      "value": ""
+    },
+    {
+      "key": "programme_id_3",
+      "value": ""
+    },
+    {
+      "key": "chat_session_id",
+      "value": ""
+    },
+    {
+      "key": "mentor_id",
+      "value": ""
+    },
+    {
+      "key": "mentor_evidence_id",
+      "value": ""
+    },
+    {
+      "key": "mentor_slot_id",
+      "value": ""
+    },
+    {
+      "key": "mentor_request_id",
+      "value": ""
+    }
+  ]
+}

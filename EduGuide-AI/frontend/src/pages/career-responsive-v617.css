@@ -1,0 +1,1030 @@
+/*
+ * EduGuide AI - Career Intelligence V6.1.7
+ * Responsive layout, proportional spacing,
+ * accessibility and alignment.
+ */
+
+body:has(main[data-eg-career-ui="v615"]),
+body:has(main .eg-career-v608) {
+    background: #f5f8f6;
+}
+
+#root:has(main[data-eg-career-ui="v615"]),
+#root:has(main .eg-career-v608) {
+    width: 100% !important;
+    max-width: none !important;
+    min-width: 0 !important;
+}
+
+/* =========================================
+   MAIN PAGE CONTAINER
+   ========================================= */
+
+main[data-eg-career-ui="v615"],
+main:has(.eg-career-v608) {
+    --eg-layout-v617: 1;
+    --career-content-width: 1240px;
+    --career-gap: 16px;
+    --career-green: #087c54;
+    --career-border: #dce5df;
+    --career-muted: #607268;
+
+    display: block !important;
+    box-sizing: border-box !important;
+
+    width: calc(100% - 64px) !important;
+    max-width: var(--career-content-width) !important;
+    min-width: 0 !important;
+
+    margin: 0 auto !important;
+    padding: 32px 0 48px !important;
+
+    background: transparent !important;
+
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-column: 1 / -1 !important;
+
+    justify-self: center !important;
+    align-self: center !important;
+    align-items: stretch !important;
+}
+
+/* Remove restrictive ancestor widths on this route. */
+
+#root :is(div, section):has(
+    main[data-eg-career-ui="v615"]
+),
+#root :is(div, section):has(
+    main .eg-career-v608
+) {
+    width: 100% !important;
+    max-width: none !important;
+    min-width: 0 !important;
+}
+
+/* Remove the unused secondary layout column.
+   Only structural ancestors of the career workspace
+   are affected, not individual result cards. */
+
+:is(main[data-eg-career-ui="v615"],
+    main:has(.eg-career-v608))
+:is(.eg-career-v608,
+    .eg-career-workspace,
+    .career-layout,
+    div:has(.eg-career-view-nav),
+    section:has(.eg-career-view-nav),
+    div:has(.career-hub),
+    section:has(.career-hub)) {
+
+    display: block !important;
+
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-column: 1 / -1 !important;
+
+    width: 100% !important;
+    max-width: none !important;
+    min-width: 0 !important;
+
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+}
+
+:is(main[data-eg-career-ui="v615"],
+    main:has(.eg-career-v608))
+:is(.section-heading,
+    .section-heading.left,
+    .career-header,
+    .career-hero) {
+
+    width: 100% !important;
+    max-width: none !important;
+    text-align: left !important;
+    margin: 0 0 20px !important;
+    padding: 0 !important;
+}
+
+/* =========================================
+   TYPOGRAPHY
+   ========================================= */
+
+:is(main[data-eg-career-ui="v615"],
+    main:has(.eg-career-v608)) h1 {
+    font-size: clamp(27px, 3vw, 38px) !important;
+    line-height: 1.2 !important;
+    letter-spacing: -0.03em !important;
+    margin: 6px 0 12px !important;
+    max-width: none !important;
+}
+
+:is(main[data-eg-career-ui="v615"],
+    main:has(.eg-career-v608)) h2 {
+    font-size: clamp(19px, 2vw, 24px) !important;
+    line-height: 1.35 !important;
+    margin: 0 0 8px !important;
+}
+
+:is(main[data-eg-career-ui="v615"],
+    main:has(.eg-career-v608)) h3 {
+    font-size: 17px !important;
+    line-height: 1.4 !important;
+    margin: 0 !important;
+}
+
+:is(main[data-eg-career-ui="v615"],
+    main:has(.eg-career-v608)) p {
+    font-size: 14px !important;
+    line-height: 1.6 !important;
+    margin-top: 4px !important;
+    margin-bottom: 8px !important;
+}
+
+:is(main[data-eg-career-ui="v615"],
+    main:has(.eg-career-v608))
+:is(span, strong, small, p, label, a, button) {
+
+    word-break: normal !important;
+    overflow-wrap: break-word !important;
+    letter-spacing: normal !important;
+}
+
+/* =========================================
+   WORKSPACE NAVIGATION
+   ========================================= */
+
+:is(main[data-eg-career-ui="v615"],
+    main:has(.eg-career-v608))
+.eg-career-view-nav {
+
+    display: grid !important;
+
+    grid-template-columns:
+        repeat(3, minmax(0, 1fr)) !important;
+
+    gap: 12px !important;
+    width: 100% !important;
+    max-width: none !important;
+
+    margin: 16px 0 20px !important;
+    padding: 0 !important;
+}
+
+:is(main[data-eg-career-ui="v615"],
+    main:has(.eg-career-v608))
+.eg-career-view-nav :is(button, a) {
+
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+
+    min-width: 0 !important;
+    min-height: 48px !important;
+
+    width: 100% !important;
+    height: auto !important;
+
+    padding: 12px 10px !important;
+
+    font-size: 14px !important;
+    line-height: 1.4 !important;
+
+    gap: 8px !important;
+    text-align: center !important;
+
+    border-radius: 10px !important;
+}
+
+:is(main[data-eg-career-ui="v615"],
+    main:has(.eg-career-v608))
+.eg-career-view-nav svg {
+    width: 18px !important;
+    height: 18px !important;
+    flex-shrink: 0 !important;
+}
+
+:is(main[data-eg-career-ui="v615"],
+    main:has(.eg-career-v608))
+.eg-career-view-nav :is(span, strong) {
+    font-size: 14px !important;
+    line-height: 1.4 !important;
+}
+
+/* =========================================
+   CONTENT PANELS
+   ========================================= */
+
+:is(main[data-eg-career-ui="v615"],
+    main:has(.eg-career-v608))
+.career-hub {
+
+    display: block !important;
+
+    width: 100% !important;
+    max-width: none !important;
+
+    height: auto !important;
+    min-height: 0 !important;
+
+    margin: 0 !important;
+    padding: 24px !important;
+
+    background: #ffffff !important;
+    border: 1px solid var(--career-border) !important;
+    border-radius: 16px !important;
+
+    box-shadow: 0 3px 15px
+        rgba(18, 60, 39, .025) !important;
+}
+
+/* Remove additional width limitations from
+   intermediate opportunity containers. */
+
+:is(main[data-eg-career-ui="v615"],
+    main:has(.eg-career-v608))
+:is(div, section):has(.career-hub-results) {
+
+    width: 100% !important;
+    max-width: none !important;
+    min-width: 0 !important;
+}
+
+:is(main[data-eg-career-ui="v615"],
+    main:has(.eg-career-v608))
+:is(.career-hub-head, .career-hub-header) {
+
+    display: flex !important;
+    align-items: flex-start !important;
+    justify-content: space-between !important;
+
+    flex-wrap: wrap !important;
+
+    width: 100% !important;
+    gap: 12px !important;
+    margin: 0 0 16px !important;
+}
+
+/* =========================================
+   OPPORTUNITY CATEGORY CARDS
+   ========================================= */
+
+:is(main[data-eg-career-ui="v615"],
+    main:has(.eg-career-v608))
+.career-hub-tabs {
+
+    display: grid !important;
+
+    grid-template-columns:
+        repeat(4, minmax(0, 1fr)) !important;
+
+    gap: 12px !important;
+
+    width: 100% !important;
+    max-width: none !important;
+
+    margin: 20px 0 !important;
+    padding: 0 !important;
+}
+
+:is(main[data-eg-career-ui="v615"],
+    main:has(.eg-career-v608))
+.career-hub-tabs > :is(button, a, div) {
+
+    display: grid !important;
+
+    grid-template-columns: minmax(0, 1fr) auto !important;
+    grid-template-rows: auto 1fr !important;
+
+    align-items: center !important;
+    align-content: center !important;
+
+    width: 100% !important;
+    min-height: 108px !important;
+    height: auto !important;
+
+    padding: 16px !important;
+    margin: 0 !important;
+    gap: 9px !important;
+
+    text-align: left !important;
+    border-radius: 12px !important;
+}
+
+:is(main[data-eg-career-ui="v615"],
+    main:has(.eg-career-v608))
+.career-hub-tabs > :is(button, a, div) > svg {
+    grid-column: 1 / -1 !important;
+    width: 21px !important;
+    height: 21px !important;
+}
+
+:is(main[data-eg-career-ui="v615"],
+    main:has(.eg-career-v608))
+.career-hub-tabs :is(span, p, label) {
+    font-size: 13px !important;
+    line-height: 1.45 !important;
+    font-weight: 550 !important;
+    margin: 0 !important;
+}
+
+:is(main[data-eg-career-ui="v615"],
+    main:has(.eg-career-v608))
+.career-hub-tabs :is(strong, b) {
+    font-size: 25px !important;
+    font-weight: 700 !important;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2 !important;
+    margin: 0 !important;
+}
+
+/* =========================================
+   SEARCH AND FILTERS
+   ========================================= */
+
+:is(main[data-eg-career-ui="v615"],
+    main:has(.eg-career-v608))
+.career-hub-filters {
+
+    display: grid !important;
+
+    grid-template-columns:
+        minmax(0, 1.6fr)
+        repeat(3, minmax(0, 1fr)) !important;
+
+    align-items: end !important;
+
+    width: 100% !important;
+    max-width: none !important;
+
+    gap: 12px !important;
+    margin: 18px 0 14px !important;
+    padding: 0 !important;
+}
+
+:is(main[data-eg-career-ui="v615"],
+    main:has(.eg-career-v608))
+.career-hub-filters > * {
+    min-width: 0 !important;
+    width: 100% !important;
+    margin: 0 !important;
+}
+
+:is(main[data-eg-career-ui="v615"],
+    main:has(.eg-career-v608))
+.career-hub-filters label {
+    font-size: 12px !important;
+    font-weight: 600 !important;
+    line-height: 1.5 !important;
+    margin-bottom: 5px !important;
+}
+
+:is(main[data-eg-career-ui="v615"],
+    main:has(.eg-career-v608))
+:is(input:not([type="checkbox"]):not([type="radio"]),
+    select, textarea) {
+
+    box-sizing: border-box !important;
+
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+
+    min-height: 44px !important;
+
+    font-size: 14px !important;
+    line-height: 1.4 !important;
+
+    border-radius: 9px !important;
+}
+
+/* Prevent nested search wrappers from adding
+   unnecessary borders and large vertical gaps. */
+
+:is(main[data-eg-career-ui="v615"],
+    main:has(.eg-career-v608))
+.career-hub-filters
+:is([class*="search"], [class*="location"]) {
+
+    max-width: 100% !important;
+    min-width: 0 !important;
+}
+
+/* =========================================
+   SOURCE INFORMATION
+   ========================================= */
+
+:is(main[data-eg-career-ui="v615"],
+    main:has(.eg-career-v608))
+:is(.career-source-status,
+    .career-source-summary,
+    [class*="source-health"]) {
+
+    display: flex !important;
+    align-items: center !important;
+    flex-wrap: wrap !important;
+
+    gap: 6px 14px !important;
+
+    padding: 8px 0 !important;
+    margin: 0 !important;
+
+    font-size: 12px !important;
+    line-height: 1.5 !important;
+}
+
+/* =========================================
+   RESULT CARDS
+   ========================================= */
+
+:is(main[data-eg-career-ui="v615"],
+    main:has(.eg-career-v608))
+:is(.career-hub-results,
+    .career-results-grid,
+    div:has(> .career-result-card),
+    section:has(> .career-result-card)) {
+
+    display: grid !important;
+
+    grid-template-columns:
+        repeat(2, minmax(0, 1fr)) !important;
+
+    align-items: stretch !important;
+
+    width: 100% !important;
+    max-width: none !important;
+    min-width: 0 !important;
+
+    gap: 16px !important;
+    margin: 14px 0 !important;
+    padding: 0 !important;
+}
+
+:is(main[data-eg-career-ui="v615"],
+    main:has(.eg-career-v608))
+.career-result-card {
+
+    display: flex !important;
+    flex-direction: column !important;
+
+    align-items: flex-start !important;
+    justify-content: flex-start !important;
+    align-content: start !important;
+
+    width: 100% !important;
+    max-width: none !important;
+    min-width: 0 !important;
+
+    min-height: 0 !important;
+    height: auto !important;
+
+    gap: 7px !important;
+    padding: 18px !important;
+    margin: 0 !important;
+
+    border-radius: 12px !important;
+
+    overflow: visible !important;
+}
+
+:is(main[data-eg-career-ui="v615"],
+    main:has(.eg-career-v608))
+.career-result-card > * {
+
+    max-width: 100% !important;
+    min-width: 0 !important;
+
+    margin-top: 0 !important;
+    margin-bottom: 0 !important;
+
+    min-height: 0 !important;
+}
+
+:is(main[data-eg-career-ui="v615"],
+    main:has(.eg-career-v608))
+.career-result-card h3 {
+    font-size: 16px !important;
+    font-weight: 700 !important;
+    line-height: 1.45 !important;
+}
+
+:is(main[data-eg-career-ui="v615"],
+    main:has(.eg-career-v608))
+.career-result-card :is(strong, b) {
+    font-size: 14px !important;
+    line-height: 1.5 !important;
+}
+
+:is(main[data-eg-career-ui="v615"],
+    main:has(.eg-career-v608))
+.career-result-card
+:is(p, span, small) {
+    font-size: 13px !important;
+    line-height: 1.5 !important;
+}
+
+:is(main[data-eg-career-ui="v615"],
+    main:has(.eg-career-v608))
+.career-result-card
+:is([class*="links"],
+    [class*="actions"],
+    [class*="footer"]) {
+
+    display: flex !important;
+    align-items: center !important;
+    flex-wrap: wrap !important;
+
+    gap: 8px 14px !important;
+
+    height: auto !important;
+    min-height: 0 !important;
+
+    margin-top: 8px !important;
+    padding-top: 0 !important;
+}
+
+:is(main[data-eg-career-ui="v615"],
+    main:has(.eg-career-v608))
+.career-result-card a {
+
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+
+    font-size: 13px !important;
+    line-height: 1.5 !important;
+    min-height: 28px !important;
+
+    margin: 0 !important;
+    padding: 2px 0 !important;
+}
+
+:is(main[data-eg-career-ui="v615"],
+    main:has(.eg-career-v608))
+.career-result-card
+:is([class*="tags"], [class*="skills"]) {
+
+    display: flex !important;
+    align-items: center !important;
+    flex-wrap: wrap !important;
+
+    gap: 6px !important;
+}
+
+/* =========================================
+   ROADMAP AND HIRING INSIGHTS
+   ========================================= */
+
+:is(main[data-eg-career-ui="v615"],
+    main:has(.eg-career-v608))
+:is(.eg-evidence-grid,
+    [class*="roadmap-grid"],
+    [class*="market-grid"],
+    [class*="insight-grid"]) {
+
+    display: grid !important;
+
+    grid-template-columns:
+        repeat(2, minmax(0, 1fr)) !important;
+
+    align-items: stretch !important;
+
+    gap: 16px !important;
+    margin: 16px 0 !important;
+
+    width: 100% !important;
+    max-width: none !important;
+}
+
+:is(main[data-eg-career-ui="v615"],
+    main:has(.eg-career-v608))
+:is(.eg-evidence-card,
+    [class*="roadmap-card"],
+    [class*="market-card"],
+    [class*="insight-card"]) {
+
+    width: 100% !important;
+    max-width: none !important;
+
+    min-height: 0 !important;
+    height: auto !important;
+
+    padding: 18px !important;
+    margin: 0 !important;
+
+    border-radius: 12px !important;
+}
+
+:is(main[data-eg-career-ui="v615"],
+    main:has(.eg-career-v608))
+:is(img, canvas, video) {
+    max-width: 100% !important;
+}
+
+/* Long tables and chart containers may scroll
+   horizontally without overflowing the page. */
+
+:is(main[data-eg-career-ui="v615"],
+    main:has(.eg-career-v608))
+:is([class*="table-wrap"],
+    [class*="table-scroll"],
+    [class*="chart-container"]) {
+
+    max-width: 100% !important;
+    overflow-x: auto !important;
+}
+
+:is(main[data-eg-career-ui="v615"],
+    main:has(.eg-career-v608)) table {
+
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+}
+
+/* =========================================
+   ACCESSIBILITY
+   ========================================= */
+
+:is(main[data-eg-career-ui="v615"],
+    main:has(.eg-career-v608))
+:is(button, a, input, select):focus-visible {
+
+    outline: 3px solid #a5d5bc !important;
+    outline-offset: 2px !important;
+}
+
+/* =========================================
+   TABLETS
+   ========================================= */
+
+@media (max-width: 1024px) {
+
+    main[data-eg-career-ui="v615"],
+    main:has(.eg-career-v608) {
+
+        width: calc(100% - 48px) !important;
+        padding-top: 26px !important;
+    }
+
+    :is(main[data-eg-career-ui="v615"],
+        main:has(.eg-career-v608))
+    :is(.career-hub-tabs, .career-hub-filters) {
+
+        grid-template-columns:
+            repeat(2, minmax(0, 1fr)) !important;
+    }
+
+    :is(main[data-eg-career-ui="v615"],
+        main:has(.eg-career-v608))
+    .career-hub {
+        padding: 20px !important;
+    }
+}
+
+/* =========================================
+   MOBILE PHONES
+   ========================================= */
+
+@media (max-width: 680px) {
+
+    main[data-eg-career-ui="v615"],
+    main:has(.eg-career-v608) {
+
+        --career-gap: 12px;
+
+        width: calc(100% - 32px) !important;
+        margin: 0 auto !important;
+
+        padding: 20px 0 36px !important;
+    }
+
+    :is(main[data-eg-career-ui="v615"],
+        main:has(.eg-career-v608)) h1 {
+
+        font-size: 26px !important;
+        line-height: 1.25 !important;
+    }
+
+    :is(main[data-eg-career-ui="v615"],
+        main:has(.eg-career-v608))
+    .eg-career-view-nav {
+
+        gap: 7px !important;
+        margin: 14px 0 16px !important;
+    }
+
+    :is(main[data-eg-career-ui="v615"],
+        main:has(.eg-career-v608))
+    .eg-career-view-nav :is(button, a) {
+
+        flex-direction: column !important;
+
+        min-height: 62px !important;
+
+        padding: 9px 5px !important;
+        gap: 5px !important;
+
+        font-size: 12px !important;
+        line-height: 1.35 !important;
+    }
+
+    :is(main[data-eg-career-ui="v615"],
+        main:has(.eg-career-v608))
+    .eg-career-view-nav :is(span, strong) {
+        font-size: 12px !important;
+        line-height: 1.35 !important;
+    }
+
+    :is(main[data-eg-career-ui="v615"],
+        main:has(.eg-career-v608))
+    .career-hub {
+
+        padding: 14px !important;
+        border-radius: 12px !important;
+    }
+
+    :is(main[data-eg-career-ui="v615"],
+        main:has(.eg-career-v608))
+    .career-hub-tabs {
+
+        grid-template-columns:
+            repeat(2, minmax(0, 1fr)) !important;
+
+        gap: 9px !important;
+        margin: 14px 0 !important;
+    }
+
+    :is(main[data-eg-career-ui="v615"],
+        main:has(.eg-career-v608))
+    .career-hub-tabs > :is(button, a, div) {
+
+        display: flex !important;
+        flex-direction: column !important;
+
+        align-items: flex-start !important;
+        justify-content: flex-start !important;
+
+        min-height: 108px !important;
+        padding: 12px !important;
+
+        gap: 6px !important;
+    }
+
+    :is(main[data-eg-career-ui="v615"],
+        main:has(.eg-career-v608))
+    .career-hub-tabs :is(strong, b) {
+
+        font-size: 23px !important;
+        margin-top: auto !important;
+    }
+
+    :is(main[data-eg-career-ui="v615"],
+        main:has(.eg-career-v608))
+    :is(.career-hub-filters,
+        .career-hub-results,
+        .career-results-grid,
+        div:has(> .career-result-card),
+        section:has(> .career-result-card),
+        .eg-evidence-grid,
+        [class*="roadmap-grid"],
+        [class*="market-grid"],
+        [class*="insight-grid"]) {
+
+        grid-template-columns:
+            minmax(0, 1fr) !important;
+
+        gap: 12px !important;
+        margin: 14px 0 !important;
+    }
+
+    :is(main[data-eg-career-ui="v615"],
+        main:has(.eg-career-v608))
+    .career-result-card {
+
+        padding: 15px !important;
+        gap: 7px !important;
+    }
+
+    :is(main[data-eg-career-ui="v615"],
+        main:has(.eg-career-v608))
+    :is(input:not([type="checkbox"]):not([type="radio"]),
+        select, textarea) {
+
+        font-size: 16px !important;
+        min-height: 46px !important;
+    }
+
+    :is(main[data-eg-career-ui="v615"],
+        main:has(.eg-career-v608))
+    .btn {
+
+        min-height: 44px !important;
+    }
+
+    :is(main[data-eg-career-ui="v615"],
+        main:has(.eg-career-v608))
+    .career-result-card a {
+
+        min-height: 44px !important;
+    }
+}
+
+/* Small Android and iPhone screens. */
+
+@media (max-width: 360px) {
+
+    main[data-eg-career-ui="v615"],
+    main:has(.eg-career-v608) {
+
+        width: calc(100% - 24px) !important;
+    }
+
+    :is(main[data-eg-career-ui="v615"],
+        main:has(.eg-career-v608))
+    .career-hub {
+
+        padding: 10px !important;
+    }
+
+    :is(main[data-eg-career-ui="v615"],
+        main:has(.eg-career-v608))
+    .eg-career-view-nav {
+
+        grid-template-columns:
+            minmax(0, 1fr) !important;
+    }
+
+    :is(main[data-eg-career-ui="v615"],
+        main:has(.eg-career-v608))
+    .eg-career-view-nav :is(button, a) {
+
+        flex-direction: row !important;
+        min-height: 44px !important;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+    :is(main[data-eg-career-ui="v615"],
+        main:has(.eg-career-v608)) * {
+
+        animation: none !important;
+        transition: none !important;
+    }
+}
+
+/* EG_RESPONSIVE_LAYOUT_V617_END */
+
+/* EG_CAREER_INPUT_V618_START */
+
+/* Equal filter height and label alignment */
+
+main:is([data-eg-career-ui="v615"], :has(.eg-career-v608))
+.career-hub-filters {
+    align-items: end !important;
+    gap: 12px !important;
+}
+
+main:is([data-eg-career-ui="v615"], :has(.eg-career-v608))
+.career-hub-filters > * {
+    min-width: 0 !important;
+    width: 100% !important;
+}
+
+/* Icon input wrappers:
+   one border around the entire control. */
+
+main:is([data-eg-career-ui="v615"], :has(.eg-career-v608))
+.career-hub-filters
+:is(div, span, label):has(> svg):has(> input) {
+
+    display: flex !important;
+    align-items: center !important;
+
+    box-sizing: border-box !important;
+
+    width: 100% !important;
+    min-width: 0 !important;
+    height: 44px !important;
+    min-height: 44px !important;
+
+    padding: 0 12px !important;
+    margin: 0 !important;
+    gap: 9px !important;
+
+    background: #ffffff !important;
+    border: 1px solid #dce5df !important;
+    border-radius: 9px !important;
+
+    box-shadow: none !important;
+}
+
+/* Remove the duplicated inner input border. */
+
+main:is([data-eg-career-ui="v615"], :has(.eg-career-v608))
+.career-hub-filters
+:is(div, span, label):has(> svg) > input {
+
+    flex: 1 1 0 !important;
+
+    width: 100% !important;
+    min-width: 0 !important;
+    height: 100% !important;
+    min-height: 0 !important;
+
+    padding: 0 !important;
+    margin: 0 !important;
+
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    outline: none !important;
+
+    font-size: 14px !important;
+    line-height: normal !important;
+}
+
+/* Consistent icon sizing and positioning */
+
+main:is([data-eg-career-ui="v615"], :has(.eg-career-v608))
+.career-hub-filters
+:is(div, span, label):has(> input) > svg {
+
+    position: static !important;
+    transform: none !important;
+
+    width: 17px !important;
+    height: 17px !important;
+
+    flex: 0 0 17px !important;
+
+    margin: 0 !important;
+    color: #64776c !important;
+    pointer-events: none;
+}
+
+/* Match dropdown dimensions */
+
+main:is([data-eg-career-ui="v615"], :has(.eg-career-v608))
+.career-hub-filters select {
+
+    box-sizing: border-box !important;
+
+    height: 44px !important;
+    min-height: 44px !important;
+
+    margin: 0 !important;
+    padding: 0 12px !important;
+
+    border: 1px solid #dce5df !important;
+    border-radius: 9px !important;
+
+    font-size: 14px !important;
+}
+
+/* Focus ring belongs to the complete control. */
+
+main:is([data-eg-career-ui="v615"], :has(.eg-career-v608))
+.career-hub-filters
+:is(div, span, label):has(> svg):has(> input):focus-within {
+
+    border-color: #087c54 !important;
+
+    box-shadow: 0 0 0 3px
+        rgba(8, 124, 84, .10) !important;
+}
+
+/* Mobile-friendly control sizes */
+
+@media (max-width: 680px) {
+
+    main:is([data-eg-career-ui="v615"], :has(.eg-career-v608))
+    .career-hub-filters {
+
+        grid-template-columns:
+            minmax(0, 1fr) !important;
+
+        gap: 12px !important;
+    }
+
+    main:is([data-eg-career-ui="v615"], :has(.eg-career-v608))
+    .career-hub-filters
+    :is(div, span, label):has(> svg):has(> input),
+
+    main:is([data-eg-career-ui="v615"], :has(.eg-career-v608))
+    .career-hub-filters select {
+
+        height: 48px !important;
+        min-height: 48px !important;
+    }
+
+    main:is([data-eg-career-ui="v615"], :has(.eg-career-v608))
+    .career-hub-filters :is(input, select) {
+
+        font-size: 16px !important;
+    }
+}
+
+/* EG_CAREER_INPUT_V618_END */

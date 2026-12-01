@@ -1,0 +1,121 @@
+from .r2_archive import archive_report
+from io import BytesIO
+from app.core.ranks import formatted_rank
+from textwrap import wrap
+from app.features.legal.content import DISCLAIMER
+from fastapi import APIRouter,Depends,HTTPException
+from fastapi.responses import StreamingResponse
+from reportlab.lib.pagesizes import A4
+from reportlab.lib import colors
+from reportlab.pdfgen.canvas import Canvas
+from sqlalchemy.orm import Session
+from app.core.database import get_db
+from app.core.models import User,Prediction
+from app.core.security import current_user
+
+router=APIRouter(prefix='/reports',tags=['Reports'])
+
+
+def stamp_disclaimer(canvas, page_width):
+    canvas.saveState()
+    canvas.setStrokeColor(colors.HexColor('#d3e5da'))
+    canvas.line(42, 58, page_width - 42, 58)
+    canvas.setFont('Helvetica', 7)
+    canvas.setFillColor(colors.HexColor('#4d6659'))
+    canvas.drawString(42, 46, 'EduGuide AI: historical guidance only; not an official admission or seat allotment decision.')
+    canvas.drawString(42, 36, 'Verify eligibility, category, counselling rules and final seats with KEA / COMEDK.')
+    canvas.restoreState()
+
+@router.get('/{prediction_id}/pdf')
+def pdf_report(prediction_id:str,db:Session=Depends(get_db),user:User=Depends(current_user)):
+    p=db.get(Prediction,prediction_id)
+    if not p or p.user_id!=user.id: raise HTTPException(404,'Report not found')
+    if p.status == 'paid_pending_report':
+        raise HTTPException(
+            409,
+            'Payment received. Report pending. No additional payment required.'
+        )
+    if p.status!='paid': raise HTTPException(402,'Payment required')
+    version = (p.result or {}).get("version")
+
+    if version in {
+        "unified-student-demo-v1",
+        "unified-student-demo-v2"
+    }:
+
+        if version == "unified-student-demo-v2":
+
+            if (p.result or {}).get(
+                "admission_input_version"
+            ) == "simple-admission-v3":
+
+                if (p.result or {}).get(
+                    "runtime_mode"
+                ) == "REAL_STAGING":
+
+                    from .unified_pdf_real_v4 import render_unified_pdf
+
+                else:
+
+                    from .unified_pdf_simple_v3 import render_unified_pdf
+
+            else:
+
+                from .unified_pdf_v2 import render_unified_pdf
+        else:
+            from .unified_pdf import render_unified_pdf
+
+        return StreamingResponse(
+            archive_report(
+                p,
+                lambda: render_unified_pdf(p),
+                render_unified_pdf
+            ),
+            media_type="application/pdf",
+            headers={
+                "Content-Disposition":
+                    f'attachment; filename="eduguide-{prediction_id[:8]}.pdf"',
+                "Cache-Control":"private, no-store"
+            }
+        )
+
+    buf=BytesIO();c=Canvas(buf,pagesize=A4)
+    w,h=A4
+    c.setFillColor(colors.HexColor('#0a6a45'));c.rect(0,h-104,w,104,fill=1,stroke=0)
+    c.setFillColor(colors.white);c.setFont('Helvetica-Bold',22);c.drawString(42,h-56,'EduGuide AI | Your admission guide')
+    c.setFont('Helvetica',10);c.drawString(42,h-77,'Historical cutoff explorer - not an admission guarantee')
+    y=h-134;c.setFillColor(colors.HexColor('#15251e'));c.setFont('Helvetica-Bold',12)
+    c.drawString(42,y,f'{p.exam}  |  Rank: {formatted_rank(p.rank)}  |  Category: {p.category}');y-=28
+    r=p.result or {}
+    if r.get('is_demo'):
+        c.setFillColor(colors.HexColor('#b45309'));c.drawString(42,y,'DEMO DATA: NOT OFFICIAL COUNSELLING RECORDS');y-=26
+    c.setFillColor(colors.HexColor('#15251e'));c.setFont('Helvetica-Bold',11)
+    c.drawString(42,y,'College / Programme');c.drawString(405,y,'Historic cutoff');y-=12
+    c.setStrokeColor(colors.HexColor('#d3e5da'));c.line(42,y,w-42,y);y-=20
+    for i,item in enumerate(r.get('recommendations',[])[:24],1):
+        if y<104:
+            stamp_disclaimer(c,w);c.showPage();y=h-48
+        c.setFillColor(colors.HexColor('#15251e'));c.setFont('Helvetica-Bold',9)
+        c.drawString(42,y,f'{i}. {item["college"][:54]}');c.setFont('Helvetica',9)
+        c.drawRightString(w-42,y,f'{formatted_rank(item["closing_rank"])} ({item["year"]})');y-=14
+        c.drawString(59,y,f'{item["branch"][:75]} / {item["fit"].replace("_"," ")}');y-=24
+    if not r.get('recommendations'):
+        c.setFont('Helvetica',10);c.drawString(42,y,'No matching verified cutoffs were available.')
+    stamp_disclaimer(c,w)
+    c.showPage()
+    c.setFont('Helvetica-Bold', 16)
+    c.setFillColor(colors.HexColor('#0a6a45'))
+    c.drawString(42,h-70,'Important Admission Disclaimer')
+    c.setFillColor(colors.HexColor('#15251e'))
+    text = c.beginText(42,h-100)
+    text.setFont('Helvetica',10)
+    text.setLeading(17)
+    for line in wrap(DISCLAIMER, width=93):
+        text.textLine(line)
+    c.drawText(text)
+    stamp_disclaimer(c,w)
+    c.save();buf.seek(0)
+    return StreamingResponse(
+        archive_report(
+            p, lambda: buf, pdf_report
+        ),media_type='application/pdf',headers={'Content-Disposition':f'attachment; filename="eduguide-{prediction_id[:8]}.pdf"','Cache-Control':'private, no-store'})

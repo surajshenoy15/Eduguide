@@ -1,0 +1,82 @@
+[
+  {
+    "slot": "COMEDK-2026-R3",
+    "exam": "COMEDK",
+    "year": 2026,
+    "round": "Round 3",
+    "quota": "GENERAL",
+    "url": "https://www.comedk.org/uploads/Engineering-Cut-off-Ranks-after-Round-3-Allotment%20Notified-on-18.08.2026.pdf",
+    "sha256": "6032ed1c3f390806ec73c1f6522251f90b3ed8f5440f289d561150f897aad7b7",
+    "document_stage": "POST_ROUND_ALLOTMENT"
+  },
+  {
+    "slot": "COMEDK-2026-R1",
+    "exam": "COMEDK",
+    "year": 2026,
+    "round": "Round 1",
+    "quota": "GENERAL",
+    "url": "https://www.comedk.org/uploads/Engineering_Round-1_Cutoff_Ranks.%20Notified_on_27.07.2026.pdf",
+    "sha256": "63882516ef715cd5c8b1a0d3b962526364b264e9a60fa91473b859f7acd2188e",
+    "document_stage": "POST_ROUND_ALLOTMENT"
+  },
+  {
+    "slot": "COMEDK-2026-R2",
+    "exam": "COMEDK",
+    "year": 2026,
+    "round": "Round 2",
+    "quota": "GENERAL",
+    "url": "https://www.comedk.org/uploads/Engineering_Cut_Off_Ranks_after_Round_2_Allotment__Notified_on_07_08_2026.pdf",
+    "sha256": "fecd4ad940c2507ed71b60da94e67c6482cdc73f2549101fe5136a182f3b724b",
+    "document_stage": "POST_ROUND_ALLOTMENT"
+  },
+  {
+    "slot": "KCET-2026-R1-GENERAL",
+    "exam": "KCET",
+    "year": 2026,
+    "round": "Round 1",
+    "quota": "GENERAL",
+    "url": "https://cetonline.karnataka.gov.in/keawebentry456/ugcet2026/PROF_CODE_E_R_15072026english.pdf",
+    "sha256": "5e604eb09adf5beca4562e53ffe66f04b47d30fb766bd6e6327da2e60a073106",
+    "document_stage": "ALLOTMENT_FINALITY_REVIEW"
+  },
+  {
+    "slot": "COMEDK-2026-R4",
+    "exam": "COMEDK",
+    "year": 2026,
+    "round": "Round 4",
+    "quota": "GENERAL",
+    "url": "https://www.comedk.org/uploads/Engineering-Cut-Off-Ranks-after-Round-4-Allotment-Notified-on%20-01.09.2026.pdf",
+    "sha256": "4a459d6a1b8c43de54d718913cebc737fad09254e0d9eb72944a8ffbdbf5f6a8",
+    "document_stage": "POST_ROUND_ALLOTMENT"
+  },
+  {
+    "slot": "KCET-2026-R2-HK",
+    "exam": "KCET",
+    "year": 2026,
+    "round": "Round 2",
+    "quota": "HK",
+    "url": "https://cetonline.karnataka.gov.in/keawebentry456/ugcet2026/H_E.pdf",
+    "sha256": "d08ca8ed17bfcce6d9ca45cc007f154ed7a87fc8f8ce8693f3a7ebd2b6420fb8",
+    "document_stage": "PROVISIONAL"
+  },
+  {
+    "slot": "KCET-2026-R1-HK",
+    "exam": "KCET",
+    "year": 2026,
+    "round": "Round 1",
+    "quota": "HK",
+    "url": "https://cetonline.karnataka.gov.in/keawebentry456/ugcet2026/PROF_CODE_E_H_15072026kannada.pdf",
+    "sha256": "d8e5d0ad255d765919b0a1a2ba8954bccf7c8ff14d492c3bbc980b87062ac04f",
+    "document_stage": "ALLOTMENT_FINALITY_REVIEW"
+  },
+  {
+    "slot": "KCET-2026-R2-GENERAL",
+    "exam": "KCET",
+    "year": 2026,
+    "round": "Round 2",
+    "quota": "GENERAL",
+    "url": "https://cetonline.karnataka.gov.in/keawebentry456/ugcet2026/R_E.pdf",
+    "sha256": "0e50e519d9279d02a899dcd9580a122bf05c4328a086f226d2f3b5d847ccbd02",
+    "document_stage": "PROVISIONAL"
+  }
+]

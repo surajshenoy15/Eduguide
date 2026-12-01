@@ -1,0 +1,97 @@
+name: eduguide-ai
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-eduguide}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-localdevpassword}
+      POSTGRES_DB: ${POSTGRES_DB:-eduguide}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      retries: 15
+    networks: [internal]
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 15
+    networks: [internal]
+
+  migrate:
+    build: ./backend
+    command: ["alembic", "upgrade", "head"]
+    env_file: .env
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [internal]
+
+  api:
+    build: ./backend
+    env_file: .env
+    command: ["sh", "-c", "python -m app.bootstrap_admin && uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    volumes:
+      - uploads:/app/data
+    ports:
+      - "127.0.0.1:8002:8000"
+    networks: [internal]
+
+  worker:
+    build: ./backend
+    command: ["celery", "-A", "app.workers.celery_app:celery", "worker", "-l", "info", "--concurrency=2", "--include=app.workers.tasks"]
+    env_file: .env
+    depends_on: [api]
+    networks: [internal]
+    profiles: [research]
+
+  beat:
+    build: ./backend
+    command: ["celery", "-A", "app.workers.celery_app:celery", "beat", "-l", "info"]
+    env_file: .env
+    depends_on: [worker]
+    networks: [internal]
+    profiles: [research]
+
+  ollama:
+    image: ollama/ollama:latest
+    restart: unless-stopped
+    volumes:
+      - ollama_data:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 15s
+      timeout: 10s
+      retries: 8
+    networks: [internal]
+
+  web:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    depends_on: [api]
+    ports:
+      - "5173:80"
+    networks: [internal]
+
+networks:
+  internal:
+
+volumes:
+  postgres_data:
+  redis_data:
+  uploads:
+  ollama_data:

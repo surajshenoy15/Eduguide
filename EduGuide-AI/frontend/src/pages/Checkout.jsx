@@ -1,0 +1,29 @@
+import React,{useEffect,useState} from 'react'
+import {useNavigate,useParams,useSearchParams,Link} from 'react-router-dom'
+import {ArrowLeft,ArrowRight,CheckCircle2,CreditCard,LoaderCircle,LockKeyhole,ShieldCheck,Smartphone} from 'lucide-react'
+import {Header,Button,notify,SecureNote,Loader} from '../components/UI'
+import {api,rupees} from '../lib/api'
+
+function loadCashfree(){return new Promise((resolve,reject)=>{if(window.Cashfree)return resolve(window.Cashfree);const s=document.createElement('script');s.src='https://sdk.cashfree.com/js/v3/cashfree.js';s.onload=()=>resolve(window.Cashfree);s.onerror=()=>reject(Error('Could not load secure Cashfree checkout'));document.body.appendChild(s)})}
+export default function Checkout(){const {id}=useParams(),navigate=useNavigate(),[busy,setBusy]=useState(false),[phone,setPhone]=useState(''),[config,setConfig]=useState(null),[order,setOrder]=useState(null),[error,setError]=useState('')
+ useEffect(()=>{api('/config/public').then(setConfig).catch(()=>{})},[])
+ const start=async()=>{setBusy(true);setError('');try{
+    const data=await api('/payments/create-order',{method:'POST',body:{prediction_id:id,phone}});setOrder(data)
+    if(data.demo){notify.success('Demo checkout ready');return}
+    const Cashfree=await loadCashfree();const cf=Cashfree({mode:data.cashfree_mode||'sandbox'})
+    await cf.checkout({paymentSessionId:data.payment_session_id,redirectTarget:'_self'})
+ }catch(e){setError(e.message);notify.error(e.message)}finally{setBusy(false)}}
+ const demoConfirm=async()=>{setBusy(true);try{const result=await api('/payments/demo/confirm/'+order.order_id,{method:'POST',body:{}});notify.success('Demo payment confirmed');navigate(result.report_status==='paid'?'/report/'+id:'/my-predictions')}catch(e){notify.error(e.message)}finally{setBusy(false)}}
+ return <><Header simple/><main className="journey-bg checkout-page"><div className="shell checkout-shell"><div className="checkout-lead"><span className="eyebrow"><LockKeyhole size={13}/> FINAL STEP</span><h1>You're one step away.</h1><p>Your details are saved. Complete the one-time payment to unlock this report.</p></div><div className="checkout-layout"><section className="checkout-card"><div className="checkout-card-head"><div className="checkout-icon"><CreditCard/></div><div><h2>Complete your payment</h2><p>{config?.payment_simulated
+      ?'Simulated checkout - no money collected'
+      :'Secure checkout powered by Cashfree'}</p></div></div><div className="pay-total"><span>Personalized admission report</span><strong>₹50</strong></div><div className="pay-desc"><CheckCircle2 size={17}/> Historical college cutoff matches</div><div className="pay-desc"><CheckCircle2 size={17}/> Branch and career interest guidance</div><div className="pay-desc"><CheckCircle2 size={17}/> Downloadable PDF + saved history</div>{!(config?.payment_simulated ?? config?.demo)&&<div className="field"><label className="field-label">Mobile number for checkout</label><input inputMode="numeric" maxLength={10} placeholder="10-digit mobile number" value={phone} onChange={e=>setPhone(e.target.value.replace(/\D/g,''))} className="input"/><small className="field-hint">Required by Cashfree to create a payment order.</small></div>}
+ {order?.demo?<div className="demo-payment"><div><strong>Local test checkout</strong><p>No actual money will be collected.</p></div><Button loading={busy} onClick={demoConfirm} className="w-full">Simulate ₹50 payment <ArrowRight size={17}/></Button></div>:<Button className="w-full" loading={busy} onClick={start} disabled={!config||(config&&!(config.payment_simulated ?? config.demo)&&phone.length!==10)}>Pay ₹50 securely <ArrowRight size={18}/></Button>}{error&&<div className="inline-error">{error}</div>}<p className="checkout-disclaimer">This is a payment for digital guidance, not a guaranteed college seat. <Link to="/legal/disclaimer">Admission disclaimer</Link></p><div className="powered"><ShieldCheck size={16}/> {config?.payment_simulated
+      ?'Payment simulation'
+      :'Secured by Cashfree - UPI, Cards & Netbanking'}</div></section>
+ <aside className="checkout-aside"><div className="aside-step"><span>01</span><div><b>Details complete</b><p>Your profile is ready.</p></div><CheckCircle2 size={18}/></div><div className="aside-step"><span>02</span><div><b>Email verified</b><p>Your report is linked to your account.</p></div><CheckCircle2 size={18}/></div><div className="aside-step current"><span>03</span><div><b>Payment and result</b><p>One ₹50 payment unlocks your report.</p></div><CreditCard size={18}/></div><div className="aside-notice">We never ask for your card number or UPI PIN on EduGuide. Cashfree handles payment details.</div></aside></div><Link className="back-link" to="/predict"><ArrowLeft size={16}/> Back to details</Link></div></main></>
+}
+export function PaymentReturn(){const [search]=useSearchParams(),navigate=useNavigate(),[message,setMessage]=useState('Confirming payment with Cashfree…')
+ useEffect(()=>{let cancelled=false;const order=search.get('order_id');if(!order){setMessage('Missing order information');return}
+  let n=0;const check=async()=>{try{const v=await api('/payments/verify/'+encodeURIComponent(order),{method:'POST',body:{}});if(cancelled)return;if(v.status==='PAID'){notify.success('Payment received!');navigate(v.report_status==='paid'?'/report/'+v.prediction_id:'/my-predictions',{replace:true});return}if(++n<4){setTimeout(check,2500)}else{setMessage('Payment is still pending. You can retry from My Predictions or contact support.')}}catch(e){setMessage(e.message)}};check();return()=>{cancelled=true}
+ },[search,navigate]);return <><Header simple/><main className="center-page"><div className="state-card"><div className="auth-emblem"><LoaderCircle className="spin"/></div><h2>Checking your payment</h2><p>{message}</p><Link className="btn btn-outline" to="/my-predictions">Go to My Predictions</Link></div></main></>
+}
