@@ -59,6 +59,23 @@ from .branch_families import (
 )
 
 
+def balanced_selection(rows, order, limit=40, reach=10):
+    """Closest within-estimate options plus the nearest reach options.
+
+    A pure within-first cut drops every ambitious choice, which a
+    counselling priority list needs at its top.
+    """
+    within = [row for row in rows if order(row)[0] == 0]
+    above = sorted(
+        (row for row in rows if order(row)[0] == 1),
+        key=lambda row: order(row)[4]
+    )
+    take_above = above[:min(reach, len(above))]
+    take_within = within[:limit - len(take_above)]
+    take_above = above[:limit - len(take_within)]
+    return sorted(take_within + take_above, key=order)
+
+
 def matches_branch(prediction, raw_branch, selected):
 
     if is_family(selected):
@@ -219,7 +236,8 @@ def calculate(db, prediction, *, include_career):
         enriched.sort(key=student_order)
 
         return (
-            enriched if full_results else enriched[:40]
+            enriched if full_results
+            else balanced_selection(enriched, student_order)
         ), metadata
 
     result = preview(

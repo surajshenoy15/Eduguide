@@ -15,6 +15,7 @@ from app.features.admissions.routes import router as verified_data_router
 from app.features.legal.routes import router as legal_router, admin_router as admin_legal_router
 from app.features.guide.routes import router as guide_router
 from app.features.chat.routes import router as chat_router
+from app.features.assistant.routes import router as assistant_router
 
 settings=get_settings()
 
@@ -22,6 +23,14 @@ settings=get_settings()
 async def lifespan(app:FastAPI):
     settings.validate_for_runtime()
     bootstrap()
+    from app.features.career.inline_refresh import start as start_career_refresh
+    start_career_refresh()
+    import asyncio
+    from app.features.assistant.routes import warm_up_qwen
+    asyncio.get_running_loop().create_task(warm_up_qwen())
+    # Build the assistant's college index in the background so the first chat is instant.
+    from app.features.assistant.college_context import warm_up as warm_up_colleges
+    asyncio.get_running_loop().run_in_executor(None, warm_up_colleges)
     yield
 
 app=FastAPI(title='EduGuide AI API',description='Paid historical admission guidance starter; forecasting ML is not implemented.',version='0.1.0',lifespan=lifespan)
@@ -40,6 +49,10 @@ async def origin_check(request:Request,call_next):
             if request.method=='POST' and not (content.startswith('application/json') or content.startswith('multipart/form-data')):
                 return JSONResponse({'detail':'Unsupported content type'},status_code=415)
     return await call_next(request)
+
+# Outermost: records every API request (and crashes) in the admin activity log.
+from app.core.activity import ActivityMiddleware
+app.add_middleware(ActivityMiddleware)
 
 @app.get('/health',tags=['System'])
 def health():
@@ -60,7 +73,7 @@ def public_config():
         'local_ai_configured':bool(settings.ollama_url),
         'production_admission_release':False,'price_inr':settings.prediction_price_paise/100,'ml_forecasting_enabled':False,'career_feed_automated':False}
 
-for router in (auth_router,prediction_router,payment_router,admin_router,career_router,reports_router,verified_data_router,legal_router,admin_legal_router,guide_router,chat_router):
+for router in (auth_router,prediction_router,payment_router,admin_router,career_router,reports_router,verified_data_router,legal_router,admin_legal_router,guide_router,chat_router,assistant_router):
     app.include_router(router,prefix='/api/v1')
 
 

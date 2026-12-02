@@ -7,11 +7,14 @@ import re
 from urllib.parse import urlencode, urlsplit, quote
 
 EMPLOYERS = (
-    ("Bosch", "RobertBosch"),
+    ("Bosch", "BoschGroup"),
+    ("Continental", "Continental"),
     ("AECOM", "AECOM2"),
     ("Ramboll", "Ramboll3"),
     ("Renesas Electronics", "RenesasElectronics"),
-    ("Eurofins", "Eurofins")
+    ("Eurofins", "Eurofins"),
+    ("ServiceNow", "ServiceNow"),
+    ("Experian", "Experian")
 )
 
 INDIA_SOURCES = [
@@ -61,60 +64,11 @@ def label(value):
     return str(value or "")
 
 def career_stage(title, kind, experience="", employment=""):
-
-    title = str(title or "").casefold()
-
-    experience = re.sub(
-        r"[_-]+",
-        " ",
-        label(experience).casefold()
+    from .fresher_sources import fresher_stage
+    return fresher_stage(
+        title, kind, "",
+        label(employment), re.sub(r"[_-]+", " ", label(experience))
     )
-
-    employment = label(employment).casefold()
-
-    if kind == "news":
-        return "unspecified"
-
-    if (
-        kind == "internship"
-        or re.search(
-            r"\bintern(ship)?\b|\bco-op\b",
-            title + " " + employment
-        )
-        or "internship" in experience
-    ):
-        return "internship"
-
-    if re.search(
-        r"\bapprentice(ship)?\b",
-        title + " " + employment
-    ):
-        return "apprenticeship"
-
-    if re.search(
-        r"\b(senior|principal|staff|lead|director|manager)\b",
-        title
-    ) or re.search(
-        r"mid senior|director|executive",
-        experience
-    ):
-        return "experienced"
-
-    if re.search(
-        r"\bentry level\b",
-        experience
-    ) or re.search(
-        r"\bgraduate engineer\b|"
-        r"\bgraduate trainee\b|"
-        r"\bnew grad(uate)?\b|"
-        r"\bfresher\b|"
-        r"\bentry[- ]level\b|"
-        r"\bgraduate program(me)?\b",
-        title
-    ):
-        return "entry_level"
-
-    return "unspecified"
 
 
 def collect_india(source, request, item, source_date, safe_url):
@@ -282,47 +236,72 @@ def collect_india(source, request, item, source_date, safe_url):
 
         results.append(row)
 
-    # Fetch direct employer posting links for a bounded
-    # subset, prioritizing student and graduate roles.
-    # Other records retain the official API reference.
-
-    priority = {
-        "internship": 0,
-        "apprenticeship": 1,
-        "entry_level": 2,
-        "unspecified": 3,
-        "experienced": 4
-    }
-
-    pending = sorted(
-        (
-            row for row in results
-            if row["source_url_type"] == "source_record"
-        ),
-        key=lambda row: priority[row["career_stage"]]
+    verify_with_descriptions(
+        [row for row in results if row["career_stage"] != "experienced"],
+        request, safe_url
     )
 
-    for row in pending[:4]:
+    return results
 
+
+DETAIL_LIMIT = 300      # per board, per refresh
+DETAIL_WORKERS = 8
+
+
+def posting_text(detail):
+    """Job description + qualifications from a SmartRecruiters posting."""
+    from .fresher_sources import plain
+
+    sections = ((detail.get("jobAd") or {}).get("sections") or {})
+    return plain(" ".join(
+        str((sections.get(key) or {}).get("text") or "")
+        for key in ("jobDescription", "qualifications", "additionalInformation")
+    ))
+
+
+def verify_with_descriptions(rows, request, safe_url):
+    """Re-classify each posting from its full description.
+
+    The board's own experienceLevel tag is often wrong (a "Structural
+    Engineer" tagged entry level that asks for 6-10 years), so a role only
+    counts as fresher-suitable when its description agrees. Postings whose
+    description can't be read lose the employer's tag and fall back to the
+    title alone.
+    """
+    from concurrent.futures import ThreadPoolExecutor
+    from .fresher_sources import fresher_stage
+
+    def fetch(row):
         try:
+            return row, json.loads(request(row["source_record_url"]))
+        except Exception:
+            return row, None
 
-            detail = json.loads(
-                request(row["source_record_url"])
+    checked = rows[:DETAIL_LIMIT]
+    with ThreadPoolExecutor(max_workers=DETAIL_WORKERS) as pool:
+        for row, detail in pool.map(fetch, checked):
+            if detail is None:
+                row["career_stage"] = fresher_stage(
+                    row["title"], row["kind"], "", row.get("employment_type") or ""
+                )
+                row["experience_verified"] = False
+                continue
+
+            text = posting_text(detail)
+            row["career_stage"] = fresher_stage(
+                row["title"], row["kind"], text,
+                row.get("employment_type") or "",
+                re.sub(r"[_-]+", " ", row.get("experience_label") or "")
             )
+            row["experience_verified"] = bool(text)
 
-            direct = safe_url(
-                detail.get("postingUrl")
-            )
-
-            if direct:
-
+            direct = safe_url(detail.get("postingUrl"))
+            if direct and row["source_url_type"] == "source_record":
                 row["source_url"] = direct
                 row["source_url_type"] = "posting"
 
-        except Exception:
-
-            # A failed detail request must not fabricate
-            # an application link or invalidate the board.
-            pass
-
-    return results
+    for row in rows[DETAIL_LIMIT:]:
+        row["career_stage"] = fresher_stage(
+            row["title"], row["kind"], "", row.get("employment_type") or ""
+        )
+        row["experience_verified"] = False

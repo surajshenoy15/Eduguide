@@ -5,12 +5,12 @@ from app.core.config import get_settings
 from app.core.database import Base
 from app.core import models
 config=context.config
-config.set_main_option('sqlalchemy.url',get_settings().database_url.replace('%','%%'))
+config.set_main_option('sqlalchemy.url',get_settings().sqlalchemy_url.replace('%','%%'))
 if config.config_file_name is not None: fileConfig(config.config_file_name)
 target_metadata=Base.metadata
 
 def run_migrations_offline():
-    context.configure(url=get_settings().database_url,target_metadata=target_metadata,literal_binds=True)
+    context.configure(url=get_settings().sqlalchemy_url,target_metadata=target_metadata,literal_binds=True)
     with context.begin_transaction(): context.run_migrations()
 
 def run_migrations_online():

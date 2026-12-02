@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "eduguide-web",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "EduGuide-AI/frontend", "run", "dev"],
+      "port": 5173
+    }
+  ]
+}

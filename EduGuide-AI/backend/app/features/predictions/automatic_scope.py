@@ -291,7 +291,7 @@ def resolve_student(db, body):
         evidence_year=scope["reference_year"],
         round_no=body.round_no,
         quota=scope["quota"],
-        location="Any",
+        location=getattr(body, "location", "Any") or "Any",
         budget="Any",
         interests=[],
         result={

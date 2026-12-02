@@ -402,3 +402,26 @@ class CareerUpdate(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=now
     )
+
+
+class ActivityLog(Base):
+    """Everything that happens on the platform: API requests and named events (see app/core/activity.py)."""
+    __tablename__ = 'activity_logs'
+    id: Mapped[str] = mapped_column(String(40), primary_key=True, default=uid)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, index=True)
+    level: Mapped[str] = mapped_column(String(10), default='info', index=True)        # info | warning | error
+    category: Mapped[str] = mapped_column(String(30), index=True)                     # http, auth, payment, ...
+    event: Mapped[str] = mapped_column(String(80), index=True)
+    message: Mapped[str] = mapped_column(String(300), default='')
+    actor_id: Mapped[str | None] = mapped_column(String(40), nullable=True, index=True)
+    actor_email: Mapped[str | None] = mapped_column(String(254), nullable=True)
+    actor_role: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    ip: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    user_agent: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    method: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    path: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    status_code: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    duration_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    request_id: Mapped[str | None] = mapped_column(String(40), nullable=True, index=True)
+    resource: Mapped[str | None] = mapped_column(String(150), nullable=True)
+    details: Mapped[dict] = mapped_column(JSON, default=dict)

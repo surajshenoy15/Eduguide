@@ -184,11 +184,10 @@ export default function CareerIntelligence(){
   <div className="shell">
    <PageHeading
     eyebrow="FREE CAREER INTELLIGENCE"
-    title={<>Explore your interests.<br/>
-    <CareerWorkspace/>
-<span>Discover your direction.</span></>}
+    title={<>Explore your interests.<br/><span>Discover your direction.</span></>}
     description="Engineering pathways, source-linked technology research and career developments. No payment required."
    />
+   <CareerWorkspace/>
 
    <div className="eg-anchor-nav">
     <a href="#discovery"><Compass size={17}/>Branch discovery</a>

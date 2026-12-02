@@ -427,6 +427,7 @@ def career_opportunities(
     query: str = Query(default="", max_length=150),
     location: str = Query(default="", max_length=100),
     stage: Literal[
+        "fresher",
         "internship",
         "apprenticeship",
         "entry_level",
@@ -442,16 +443,16 @@ def career_opportunities(
 
     response.headers["Cache-Control"] = "no-store"
 
-    if not get_settings().real_staging:
+    if not get_settings().career_live:
         raise HTTPException(
-            503, "Career source release review required"
+            503, "Career intelligence is switched off"
         )
 
     if domain is not None and domain not in DOMAINS:
         raise HTTPException(422, "Unknown domain")
 
     try:
-        return browse(
+        result = browse(
             kind=kind,
             domain=domain,
             query=query,
@@ -460,6 +461,13 @@ def career_opportunities(
             offset=offset,
             limit=limit
         )
+
+        if not result["last_collection"]:
+            from .inline_refresh import request_refresh
+            request_refresh()
+            result["collecting"] = True
+
+        return result
 
     except RedisError:
         raise HTTPException(
@@ -501,8 +509,8 @@ def career_market_intelligence(
 
     response.headers["Cache-Control"] = "no-store"
 
-    if not get_settings().real_staging:
-        raise HTTPException(503, "Release review required")
+    if not get_settings().career_live:
+        raise HTTPException(503, "Career intelligence is switched off")
 
     if domain is not None and domain not in DOMAINS:
         raise HTTPException(422, "Unknown engineering domain")
@@ -529,8 +537,8 @@ def career_roadmap(
 
     response.headers["Cache-Control"] = "no-store"
 
-    if not get_settings().real_staging:
-        raise HTTPException(503, "Release review required")
+    if not get_settings().career_live:
+        raise HTTPException(503, "Career intelligence is switched off")
 
     if domain not in DOMAINS:
         raise HTTPException(422, "Unknown engineering domain")

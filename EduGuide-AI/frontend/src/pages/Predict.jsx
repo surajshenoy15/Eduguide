@@ -3,7 +3,7 @@ import React,{useEffect,useState} from 'react'
 import {Link,useNavigate} from 'react-router-dom'
 import {
  GraduationCap,Hash,Users,BookOpen,ArrowRight,
- ArrowLeft,Check,ShieldCheck,LockKeyhole,Info,Mail
+ ArrowLeft,Check,ShieldCheck,LockKeyhole,Info,Mail,MapPin
 } from 'lucide-react'
 import {
  Header,Button,Modal,SecureNote,notify,useAuth
@@ -16,8 +16,11 @@ const initial={
  rank:'',
  category:'',
  branch:'',
- round_no:1
+ round_no:1,
+ locations:[]
 }
+
+const FALLBACK_CITIES=['Bengaluru','Mysuru','Mangaluru','Belagavi','Hubballi','Dharwad','Tumakuru','Davangere','Shivamogga','Hassan','Mandya','Udupi']
 
 export default function Predict(){
 
@@ -25,6 +28,25 @@ export default function Predict(){
  const {user,setUser}=useAuth()
 
  const [form,setForm]=useState({...initial})
+ const [cities,setCities]=useState(FALLBACK_CITIES)
+ const [showAllCities,setShowAllCities]=useState(false)
+
+ useEffect(()=>{
+  api('/predictions/simple/locations')
+   .then(value=>{if(value?.locations?.length)setCities(value.locations)})
+   .catch(()=>{})
+ },[])
+
+ function toggleCity(city){
+  setForm(old=>{
+   const has=old.locations.includes(city)
+   if(!has&&old.locations.length>=5){
+    notify.info('Choose up to 5 preferred locations')
+    return old
+   }
+   return {...old,locations:has?old.locations.filter(x=>x!==city):[...old.locations,city]}
+  })
+ }
  const [categories,setCategories]=useState([])
  const [historicalCategories,setHistoricalCategories]=useState([])
  const [categoryNotice,setCategoryNotice]=useState('')
@@ -135,7 +157,8 @@ export default function Predict(){
   rank:String(form.rank),
   category:form.category,
   branch:form.branch,
-  round_no:form.round_no
+  round_no:form.round_no,
+  location:form.locations.length?form.locations.join(', '):'Any'
  })
 
  async function reviewDetails(event){
@@ -450,6 +473,40 @@ export default function Predict(){
 
       </div>
 
+      <div className="eg-admission-section">
+       <div className="eg-form-label-row">
+        <span id="location-label" className="eg-form-label">
+         <MapPin size={18}/> Preferred location
+        </span>
+        <span className="eg-optional">Optional</span>
+       </div>
+
+       <div className="eg-location-grid" role="group" aria-labelledby="location-label">
+        <button type="button"
+         aria-pressed={!form.locations.length}
+         className={'eg-location-chip eg-location-any '+(!form.locations.length?'selected':'')}
+         onClick={()=>setForm(old=>({...old,locations:[]}))}>
+         {!form.locations.length&&<Check size={15}/>} Anywhere in Karnataka
+        </button>
+        {(showAllCities?cities:cities.slice(0,12)).map(city=>
+         <button type="button" key={city}
+          aria-pressed={form.locations.includes(city)}
+          className={'eg-location-chip '+(form.locations.includes(city)?'selected':'')}
+          onClick={()=>toggleCity(city)}>
+          {form.locations.includes(city)&&<Check size={15}/>}{city}
+         </button>)}
+        {cities.length>12&&<button type="button" className="eg-location-more"
+         onClick={()=>setShowAllCities(v=>!v)}>
+         {showAllCities?'Show fewer':`+${cities.length-12} more cities`}
+        </button>}
+       </div>
+
+       <p className="eg-field-note">
+        Leave as “Anywhere” to see every college. Pick up to 5 cities to
+        only see colleges located there.
+       </p>
+      </div>
+
       {optionsLoading&&<StatePanel loading
        title="Loading available admission options"/>}
 
@@ -518,6 +575,7 @@ export default function Predict(){
         ['Rank',formatRank(form.rank)],
         ['Category',form.category],
         ['Counselling round','Round '+form.round_no],
+        ['Preferred location',form.locations.length?form.locations.join(', '):'Anywhere in Karnataka'],
         ['Engineering branch',
           branches.find(item=>item.value===form.branch)?.label
           ||form.branch]

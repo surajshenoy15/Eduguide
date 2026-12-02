@@ -1,6 +1,6 @@
 import React,{useEffect,useState} from 'react'
 import {Link,useParams,useNavigate} from 'react-router-dom'
-import {ArrowLeft,ArrowRight,BookOpen,ChevronDown,ChevronRight,Check,Download,FileClock,FileText,GraduationCap,Info,Lightbulb,Search,ShieldCheck,Sparkles,Bookmark,CheckCircle2,MessageCircle} from 'lucide-react'
+import {ArrowLeft,ArrowRight,BookOpen,ChevronDown,ChevronRight,Check,Download,FileClock,FileText,GraduationCap,Info,Lightbulb,Search,ShieldCheck,Sparkles,Bookmark,CheckCircle2,Mail} from 'lucide-react'
 import {Header,Loader,Button,notify,Skeleton,useAuth} from '../components/UI'
 import ShortlistCompare from './ShortlistCompare'
 import {api,formatRank,formatDate} from '../lib/api'
@@ -23,7 +23,21 @@ const {id}=useParams(),[report,setReport]=useState(null),[tab,setTab]=useState('
    setSavedIds(data.programme_ids);notify.success(next.includes(programmeId)?'Programme saved':'Removed from shortlist')
   }catch(e){notify.error(e.message)}finally{setSaving(false)}
  }
- const download=async()=>{try{const r=await api('/reports/'+id+'/pdf',{raw:true});const blob=await r.blob();const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='eduguide-'+id.slice(0,8)+'.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);notify.success('Report downloaded')}catch(e){notify.error(e.message)}}
+ const [downloading,setDownloading]=useState(false),[emailing,setEmailing]=useState(false)
+ const download=async()=>{
+  setDownloading(true)
+  try{
+   const r=await api('/reports/'+id+'/pdf',{raw:true});const blob=await r.blob();const url=URL.createObjectURL(blob)
+   const name=(r.headers.get('content-disposition')||'').match(/filename="([^"]+)"/)?.[1]||'EduGuide-report-'+id.slice(0,8)+'.pdf'
+   const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000)
+   notify.success('Report downloaded')
+  }catch(e){notify.error(e.message)}finally{setDownloading(false)}
+ }
+ const emailPdf=async()=>{
+  setEmailing(true)
+  try{const r=await api('/reports/'+id+'/email',{method:'POST'});notify.success('Report sent to '+r.email)}
+  catch(e){notify.error(e.message)}finally{setEmailing(false)}
+ }
  if(loading)return <><Header/><main className="shell report-page"><Skeleton/></main></>
  if(!report)return null
  const result=report.result||{},items=result.recommendations||[]
@@ -131,7 +145,7 @@ const {id}=useParams(),[report,setReport]=useState(null),[tab,setTab]=useState('
   firstIndex,firstIndex+pageSize
  )
 
- return <><Header/><main className="shell report-page"><Link to="/my-predictions" className="back-link"><ArrowLeft size={16}/> All my predictions</Link><div className="report-title-bar"><div><div className="eyebrow"><CheckCircle2 size={14}/> YOUR REPORT IS READY</div><h1>Your next chapter starts here.</h1><p>{report.exam} · Rank {formatRank(report.rank)} · {report.category} · {result.selected_branch||report.location}</p></div><div className="report-title-actions"><Link className="btn btn-secondary" to={"/predictions/"+id+"/chat"}><MessageCircle size={17}/> Ask AI</Link><Button onClick={download} icon={Download}>Download PDF</Button></div></div>
+ return <><Header/><main className="shell report-page"><Link to="/my-predictions" className="back-link"><ArrowLeft size={16}/> All my predictions</Link><div className="report-title-bar"><div><div className="eyebrow"><CheckCircle2 size={14}/> YOUR REPORT IS READY</div><h1>Your next chapter starts here.</h1><p>{report.exam} · Rank {formatRank(report.rank)} · {report.category} · {result.selected_branch_label||result.selected_branch||report.location}</p></div><div className="report-title-actions"><Button variant="secondary" loading={emailing} onClick={emailPdf} icon={Mail}>Email me the PDF</Button><Button loading={downloading} onClick={download} icon={Download}>Download PDF</Button></div></div>
  <div className="report-disclaimer" role="note"><ShieldCheck size={19}/><p><strong>Historical guidance, not guaranteed admission.</strong> College and branch recommendations are indicative. Actual results depend on official eligibility, category rules, seat availability and counselling allotment. <Link to="/legal/disclaimer">Read full disclaimer.</Link></p></div>
  {result.is_demo&&!result.candidate_data&&<div className="demo-banner"><Info size={18}/><div><strong>Demo results use synthetic college and cutoff data.</strong><span> These are not actual KCET/COMEDK ranks. Admins must import verified official records before public use.</span></div></div>}
 

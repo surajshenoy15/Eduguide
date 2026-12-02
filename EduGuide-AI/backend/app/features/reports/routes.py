@@ -1,4 +1,5 @@
 from .r2_archive import archive_report
+from app.core.activity import log_event
 from io import BytesIO
 from app.core.ranks import formatted_rank
 from textwrap import wrap
@@ -13,7 +14,24 @@ from app.core.database import get_db
 from app.core.models import User,Prediction
 from app.core.security import current_user
 
+from .delivery import email_report, report_filename, report_pdf, select_renderer
+
 router=APIRouter(prefix='/reports',tags=['Reports'])
+
+
+@router.post('/{prediction_id}/email')
+def email_pdf_report(prediction_id:str,db:Session=Depends(get_db),user:User=Depends(current_user)):
+    """Send the report PDF to the account's registered email."""
+    p=db.get(Prediction,prediction_id)
+    if not p or p.user_id!=user.id: raise HTTPException(404,'Report not found')
+    if p.status!='paid' or not select_renderer(p): raise HTTPException(409,'This report cannot be emailed yet.')
+    try:
+        email_report(p, user.email, background=False)
+    except PermissionError as exc:
+        raise HTTPException(429,str(exc))
+    except Exception:
+        raise HTTPException(502,'We could not send the email right now. Please try again shortly.')
+    return {'sent':True,'email':user.email}
 
 
 def stamp_disclaimer(canvas, page_width):
@@ -36,45 +54,14 @@ def pdf_report(prediction_id:str,db:Session=Depends(get_db),user:User=Depends(cu
             'Payment received. Report pending. No additional payment required.'
         )
     if p.status!='paid': raise HTTPException(402,'Payment required')
-    version = (p.result or {}).get("version")
 
-    if version in {
-        "unified-student-demo-v1",
-        "unified-student-demo-v2"
-    }:
-
-        if version == "unified-student-demo-v2":
-
-            if (p.result or {}).get(
-                "admission_input_version"
-            ) == "simple-admission-v3":
-
-                if (p.result or {}).get(
-                    "runtime_mode"
-                ) == "REAL_STAGING":
-
-                    from .unified_pdf_real_v4 import render_unified_pdf
-
-                else:
-
-                    from .unified_pdf_simple_v3 import render_unified_pdf
-
-            else:
-
-                from .unified_pdf_v2 import render_unified_pdf
-        else:
-            from .unified_pdf import render_unified_pdf
-
+    log_event('report', 'pdf_downloaded', f'PDF downloaded for {p.exam} report', user=user, resource=p.id)
+    if select_renderer(p):
         return StreamingResponse(
-            archive_report(
-                p,
-                lambda: render_unified_pdf(p),
-                render_unified_pdf
-            ),
+            report_pdf(p),
             media_type="application/pdf",
             headers={
-                "Content-Disposition":
-                    f'attachment; filename="eduguide-{prediction_id[:8]}.pdf"',
+                "Content-Disposition": f'attachment; filename="{report_filename(p)}"',
                 "Cache-Control":"private, no-store"
             }
         )

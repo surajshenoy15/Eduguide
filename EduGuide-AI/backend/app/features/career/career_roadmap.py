@@ -224,7 +224,7 @@ def refresh_roadmap():
     # Only the background worker and local CLI invoke this.
     # The public API never calls Ollama.
 
-    assert get_settings().real_staging
+    assert get_settings().career_live
 
     client = redis_client()
 

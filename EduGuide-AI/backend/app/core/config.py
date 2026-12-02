@@ -1,11 +1,19 @@
+import os
 from functools import lru_cache
+from pathlib import Path
 from urllib.parse import urlparse
 from sqlalchemy.engine import make_url
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+# The project's .env lives at the repository root (next to docker-compose.yml); a backend/.env,
+# when present, wins. Tests set EDUGUIDE_IGNORE_DOTENV=1 so they never pick up real credentials.
+_BACKEND = Path(__file__).resolve().parents[2]
+ENV_FILES = () if os.environ.get('EDUGUIDE_IGNORE_DOTENV') == '1' else (
+    str(_BACKEND.parent / '.env'), str(_BACKEND / '.env'))
+
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file='.env', extra='ignore')
+    model_config = SettingsConfigDict(env_file=ENV_FILES or None, env_file_encoding='utf-8', extra='ignore')
     environment: str = 'demo'  # demo | production
     app_name: str = 'EduGuide AI'
 
@@ -25,6 +33,8 @@ class Settings(BaseSettings):
     admin_email: str = 'admin@eduguide.example.com'
     admin_password: str = 'ChangeMe123!'
     brevo_api_key: str = ''
+    email_delivery: str = 'auto'  # auto | brevo | simulated
+    activity_log_retention_days: int = 90
     brevo_sender_email: str = 'support@example.com'
     brevo_sender_name: str = 'EduGuide AI'
     cashfree_client_id: str = ''
@@ -36,9 +46,19 @@ class Settings(BaseSettings):
     r2_access_key_id: str = ''
     r2_secret_access_key: str = ''
     r2_bucket: str = ''
-    prediction_price_paise: int = 5000
+    prediction_price_paise: int = 4900
     ollama_url: str = ''
     qwen_model: str = 'qwen3.5:4b'
+    anthropic_api_key: str = ''
+    assistant_model: str = 'claude-opus-5-5'
+    assistant_qwen_model: str = ''  # defaults to qwen_model when empty
+    assistant_provider: str = 'auto'  # auto | claude | qwen | offline
+    assistant_first_token_seconds: float = 4.0
+    assistant_qwen_college_answers: bool = False
+    adzuna_app_id: str = ''
+    adzuna_app_key: str = ''
+    career_inline_refresh: bool = True
+    career_refresh_hours: int = 6
 
     @property
     def demo(self):
@@ -57,6 +77,20 @@ class Settings(BaseSettings):
         )
 
     @property
+    def sqlalchemy_url(self):
+        """DATABASE_URL with the psycopg 3 driver (Supabase gives postgres://...)."""
+        url = self.database_url
+        for prefix in ('postgres://', 'postgresql://'):
+            if url.startswith(prefix):
+                return 'postgresql+psycopg://' + url[len(prefix):]
+        return url
+
+    @property
+    def career_live(self):
+        """Public, source-linked career feeds are served in every runtime."""
+        return self.career_intelligence_mode != 'off'
+
+    @property
     def candidate_runtime(self):
         return self.demo or self.real_staging
 
@@ -66,7 +100,20 @@ class Settings(BaseSettings):
 
     @property
     def email_simulated(self):
-        return self.demo or self.real_staging
+        """True when emails are only logged, not sent.
+
+        EMAIL_DELIVERY=auto (default): production always sends; demo sends through
+        Brevo once BREVO_API_KEY is set; isolated staging never sends.
+        EMAIL_DELIVERY=brevo / simulated forces either behaviour.
+        """
+        mode = (self.email_delivery or 'auto').lower()
+        if mode == 'simulated':
+            return True
+        if mode == 'brevo':
+            return False
+        if self.real_staging:
+            return True
+        return self.demo and not self.brevo_api_key
 
     def validate_for_runtime(self):
 

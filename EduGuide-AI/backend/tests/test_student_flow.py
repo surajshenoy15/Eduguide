@@ -35,7 +35,7 @@ def test_full_paid_student_flow(client):
     order=client.post('/api/v1/payments/create-order',json={'prediction_id':pred_id})
     assert order.status_code==200,order.text
     order_id=order.json()['order_id']
-    assert order.json()['amount_inr']==50
+    assert order.json()['amount_inr']==49
     assert client.post('/api/v1/payments/demo/confirm/'+order_id).status_code==200
     assert client.post('/api/v1/payments/demo/confirm/'+order_id).status_code==200
     detail=client.get('/api/v1/predictions/'+pred_id)

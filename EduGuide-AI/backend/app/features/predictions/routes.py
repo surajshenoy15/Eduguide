@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException
+from app.core.activity import log_event
 from decimal import Decimal
 from pydantic import BaseModel, Field, field_validator, model_validator
 from app.core.admission_scope import validate_scope
@@ -8,6 +9,7 @@ from typing import Literal
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from app.core.database import get_db
+from app.core.config import get_settings
 from app.core.models import User, Prediction
 from app.core.security import current_user
 from .shortlist import (
@@ -69,6 +71,15 @@ class SimpleAdmissionInput(BaseModel):
     category: str = Field(min_length=1, max_length=30)
     branch: str = Field(min_length=1, max_length=300)
     round_no: Literal[1, 2, 3]
+    # Optional: "Any" or comma-separated cities, e.g. "Bengaluru, Mysuru".
+    location: str = Field(default="Any", max_length=120)
+
+    @field_validator("location")
+    @classmethod
+    def validate_location(cls, value):
+        from .college_location import requested_cities
+        cities = requested_cities(value)
+        return ", ".join(cities) if cities else "Any"
 
     @field_validator("rank", mode="before")
     @classmethod
@@ -99,6 +110,12 @@ def simple_selection(db, body):
         return resolve_student(db, body)
     except ValueError as exc:
         raise HTTPException(422, str(exc))
+
+
+@router.get("/simple/locations")
+def simple_locations():
+    from .college_location import PREFERRED_CITY_OPTIONS
+    return {"locations": list(PREFERRED_CITY_OPTIONS)}
 
 
 @router.get("/simple/options")
@@ -229,7 +246,7 @@ def simple_draft(
         round_no=selection.round_no,
         quota=selection.quota,
         interests=[],
-        location="Any",
+        location=getattr(selection, "location", "Any"),
         budget="Any",
         result=selection.result
     )
@@ -237,6 +254,10 @@ def simple_draft(
     db.add(p)
     db.commit()
     db.refresh(p)
+    log_event('prediction', 'prediction_created',
+              f'{p.exam} rank {int(p.rank):,} · {p.category} · Round {p.round_no}', user=user, resource=p.id,
+              details={'exam': p.exam, 'rank': str(p.rank), 'category': p.category, 'round': p.round_no,
+                       'branch': body.branch, 'location': p.location})
 
     from app.core.config import get_settings
 
@@ -271,7 +292,7 @@ def draft(body: DraftInput, db: Session = Depends(get_db), user: User = Depends(
     db.add(p)
     db.commit()
     db.refresh(p)
-    return {'id': p.id, 'status': p.status, 'price_inr': 50}
+    return {'id': p.id, 'status': p.status, 'price_inr': get_settings().prediction_price_paise // 100}
 
 
 @router.get('')

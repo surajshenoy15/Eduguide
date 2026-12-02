@@ -44,8 +44,32 @@ CITY_ALIASES = {
     "bagalkote": "Bagalkot",
     "ramanagara": "Ramanagara",
     "ramanagar": "Ramanagara",
-    "ramnagar": "Ramanagara"
+    "ramnagar": "Ramanagara",
+    "gadag": "Gadag",
+    "haveri": "Haveri",
+    "hospet": "Hosapete",
+    "hosapete": "Hosapete",
+    "chitradurga": "Chitradurga",
+    "chikkaballapur": "Chikkaballapur",
+    "chikkaballapura": "Chikkaballapur",
+    "chickballapur": "Chikkaballapur",
+    "karwar": "Karwar",
+    "koppal": "Koppal",
+    "madikeri": "Madikeri",
+    "chamarajanagar": "Chamarajanagar",
+    "yadgir": "Yadgir",
+    "bhatkal": "Bhatkal",
+    "sirsi": "Sirsi",
+    "gokak": "Gokak"
 }
+
+# Cities offered in the student form (most colleges first).
+PREFERRED_CITY_OPTIONS = (
+    "Bengaluru", "Mysuru", "Mangaluru", "Belagavi", "Hubballi", "Dharwad",
+    "Tumakuru", "Davangere", "Shivamogga", "Hassan", "Mandya", "Udupi",
+    "Kalaburagi", "Vijayapura", "Ballari", "Bidar", "Raichur", "Chikkamagaluru",
+    "Bagalkot", "Kolar", "Gadag", "Hosapete", "Chitradurga", "Ramanagara"
+)
 
 
 def normalize(value):
@@ -55,6 +79,24 @@ def normalize(value):
     ).casefold()
 
     return " ".join(value.split())
+
+
+def requested_cities(value):
+    """Parse 'Any' or a comma-separated list of up to 5 cities."""
+    parts = [
+        part for part in re.split(r"[,;|]", str(value or ""))
+        if normalize(part)
+    ]
+    cities = []
+    for part in parts:
+        city = requested_city(part)
+        if city is None:
+            return None
+        if city not in cities:
+            cities.append(city)
+    if len(cities) > 5:
+        raise ValueError("Choose at most 5 preferred locations")
+    return cities or None
 
 
 def requested_city(value):
@@ -146,7 +188,19 @@ def resolve_college_location(label):
 
     if city is None:
 
-        return unknown("CITY_NOT_EXPLICIT")
+        # KCET labels read "Name, City(...) ADDRESS": fall back to the
+        # earliest explicit city alias anywhere in the label.
+        best = None
+        for alias, canonical in CITY_ALIASES.items():
+            found = re.search(
+                r"(?<![a-z])" + re.escape(alias) + r"(?![a-z])",
+                text
+            )
+            if found and (best is None or found.start() < best[0]):
+                best = (found.start(), canonical)
+        if best is None:
+            return unknown("CITY_NOT_EXPLICIT")
+        city = best[1]
 
     # Conservative exclusion of known distinct towns
     # appearing inside a broader metropolitan label.
@@ -183,7 +237,8 @@ def resolve_college_location(label):
 
 def filter_programmes(rows, location):
 
-    selected = requested_city(location)
+    cities = requested_cities(location)
+    selected = set(cities) if cities else None
 
     results = []
 
@@ -203,7 +258,7 @@ def filter_programmes(rows, location):
                 excluded_unknown += 1
                 continue
 
-            if evidence["city"] != selected:
+            if evidence["city"] not in selected:
 
                 excluded_other += 1
                 continue
@@ -214,7 +269,7 @@ def filter_programmes(rows, location):
         })
 
     return results, {
-        "preferred_location": selected or "Any",
+        "preferred_location": ", ".join(cities) if cities else "Any",
         "strict_location_filter": selected is not None,
         "location_evidence_type": "CUTOFF_SOURCE_LABEL",
         "independently_verified_campus_addresses": False,

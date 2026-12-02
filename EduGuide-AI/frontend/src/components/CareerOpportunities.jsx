@@ -20,7 +20,7 @@ export default function CareerOpportunities(){
  const [domain,setDomain]=useState('')
  const [query,setQuery]=useState('')
  const [location,setLocation]=useState('India')
- const [stage,setStage]=useState('')
+ const [stage,setStage]=useState('fresher')
  const [page,setPage]=useState(0)
  const [reload,setReload]=useState(0)
  const [data,setData]=useState(null)
@@ -37,6 +37,7 @@ export default function CareerOpportunities(){
  useEffect(()=>{
 
   let active=true
+  let retry
   setLoading(true)
   setError('')
 
@@ -56,6 +57,9 @@ export default function CareerOpportunities(){
    api('/career/opportunities?'+params.toString())
     .then(value=>{
      if(active)setData(value)
+     if(active&&value?.collecting&&!value?.items?.length){
+      retry=setTimeout(()=>setReload(x=>x+1),8000)
+     }
     })
     .catch(()=>{
      if(active){
@@ -72,6 +76,7 @@ export default function CareerOpportunities(){
   return ()=>{
    active=false
    clearTimeout(timer)
+   clearTimeout(retry)
   }
 
  },[kind,domain,query,location,stage,page,reload])
@@ -82,7 +87,7 @@ export default function CareerOpportunities(){
    <div>
     <span className="career-free-tag">FREE ACCESS</span>
     <h2>Career opportunities, news and research</h2>
-    <p>Discover source-linked engineering opportunities.</p>
+    <p>Fresher jobs and internships in India from official employer job boards. Senior roles are filtered out.</p>
    </div>
 
    <button type="button"
@@ -98,7 +103,7 @@ export default function CareerOpportunities(){
      aria-pressed={kind===value}
      className={kind===value?'active':''}
      onClick={()=>{
-      setStage('')
+      setStage(value==='job'?'fresher':'')
       filter(setKind,value)
      }}>
      <Icon size={20}/>
@@ -135,12 +140,11 @@ export default function CareerOpportunities(){
     Career stage
     <select className="input" value={stage}
      onChange={e=>filter(setStage,e.target.value)}>
-     <option value="">All experience levels</option>
-     <option value="entry_level">Entry-level / graduate</option>
-     <option value="apprenticeship">Apprenticeship</option>
-     <option value="internship">Internship</option>
-     <option value="experienced">Experienced</option>
-     <option value="unspecified">Not specified</option>
+     <option value="fresher">Freshers &amp; graduates</option>
+     <option value="">All fresher-suitable roles</option>
+     <option value="internship">Internships</option>
+     <option value="apprenticeship">Apprenticeships</option>
+     <option value="unspecified">Level not specified</option>
     </select>
    </label>}
 
@@ -181,8 +185,9 @@ export default function CareerOpportunities(){
     {data?.total||0} matching results
    </p>
 
-   {!data?.items?.length&&
-    <p>No matching evidence is currently available.</p>}
+   {!data?.items?.length&&(data?.collecting
+    ?<p role="status">Collecting the latest jobs from employer boards — this takes about a minute on first start…</p>
+    :<p>No matching opportunities right now. Try another domain, location or stage.</p>)}
 
    <div className="career-hub-results">
     {(data?.items||[]).map(item=>

@@ -121,46 +121,19 @@ DOMAINS = {
 
 SOURCES = []
 
-for company, board in (
-    ("Cloudflare", "cloudflare"),
-    ("Databricks", "databricks"),
-    ("Stripe", "stripe"),
-    ("SpaceX", "spacex"),
-    ("Rocket Lab", "rocketlab"),
-    ("Astera Labs", "asteralabs"),
-    ("Canonical", "canonical"),
-    ("Fivetran", "fivetran"),
-    ("Rubrik", "rubrik"),
-    ("Nutanix", "nutanix")
-):
+from .fresher_sources import (
+    greenhouse_sources,
+    lever_sources,
+    adzuna_sources,
+    parse_greenhouse as fresher_greenhouse,
+    parse_lever as fresher_lever,
+    collect_adzuna,
+    engineering_role
+)
 
-    SOURCES.append({
-        "id": "greenhouse-" + board,
-        "provider": company,
-        "type": "greenhouse",
-        "url": (
-            "https://boards-api.greenhouse.io/v1/boards/"
-            + board + "/jobs"
-        ),
-        "ttl": 21600
-    })
-
-for company, board in (
-    ("Boeing subsidiary Wisk", "wisk"),
-    ("Kong", "kong"),
-    ("OpenAI", "openai")
-):
-
-    SOURCES.append({
-        "id": "lever-" + board,
-        "provider": company,
-        "type": "lever",
-        "url": (
-            "https://api.lever.co/v0/postings/"
-            + board + "?mode=json"
-        ),
-        "ttl": 21600
-    })
+SOURCES.extend(greenhouse_sources())
+SOURCES.extend(lever_sources())
+SOURCES.extend(adzuna_sources())
 
 for name, url in (
     (
@@ -308,10 +281,10 @@ def request(url):
             raise ValueError("Non-HTTPS response")
 
         raw = response.read(
-            8 * 1024 * 1024 + 1
+            16 * 1024 * 1024 + 1
         )
 
-        if len(raw) > 8 * 1024 * 1024:
+        if len(raw) > 16 * 1024 * 1024:
             raise ValueError("Response too large")
 
         return raw
@@ -323,6 +296,10 @@ def item(
 ):
 
     title = clean(title)
+    if kind in ("job", "internship"):
+        # Employer ATS codes like "IN_Bosch_Engineer_2026" -> "Bosch Engineer 2026"
+        title = re.sub(r"\s*_+\s*", " ", title)
+        title = re.sub(r"^IN\s+", "", title).strip(" -")
     url = safe_url(url)
 
     if not title or not url:
@@ -336,7 +313,7 @@ def item(
     if kind in ("job", "internship") and not domains:
 
         if not re.search(
-            r"engineer|technical|technician|developer|scientist|laboratory|research|graduate trainee|apprentice|\\bbim\\b",
+            r"engineer|technical|technician|developer|scientist|laboratory|research|graduate trainee|apprentice|\bbim\b",
             title + " " + context,
             re.I
         ):
@@ -529,6 +506,30 @@ def collect_source(source):
                 item
             )
 
+        elif source["type"] == "adzuna":
+
+            rows = collect_adzuna(
+                source,
+                request,
+                item,
+                source_date
+            )
+
+        elif source["type"] in ("greenhouse", "lever"):
+
+            parser = (
+                fresher_greenhouse
+                if source["type"] == "greenhouse"
+                else fresher_lever
+            )
+
+            rows = parser(
+                source,
+                request(source["url"]),
+                item,
+                source_date
+            )
+
         elif source["type"] == "smartrecruiters":
 
             rows = collect_india(
@@ -545,7 +546,6 @@ def collect_source(source):
 
             parser = {
                 "greenhouse": parse_greenhouse,
-                "lever": parse_lever,
                 "rss": parse_rss
             }[source["type"]]
 
@@ -729,6 +729,11 @@ def browse(
 
     all_counts = Counter(
         row["kind"] for row in items
+        if row["career_stage"] != "experienced"
+        and (
+            row["kind"] not in ("job", "internship")
+            or engineering_role(row["title"])
+        )
     )
 
     query = query.casefold().strip()
@@ -741,13 +746,29 @@ def browse(
         if kind and row["kind"] != kind:
             continue
 
-        if stage and row["career_stage"] != stage:
+        # Students see fresher-friendly engineering roles only.
+        if row["career_stage"] == "experienced":
+            continue
+
+        if row["kind"] in ("job", "internship") and not engineering_role(row["title"]):
+            continue
+
+        if stage == "fresher":
+            if row["career_stage"] not in (
+                "internship", "apprenticeship", "entry_level"
+            ):
+                continue
+
+        elif stage and row["career_stage"] != stage:
             continue
 
         if domain and domain not in row["domains"]:
             continue
 
-        if location and location not in (
+        # Every collected job is India-based (country_code IN), so "India"
+        # must not hide rows whose location only names a city.
+        india_row = row.get("country_code") == "IN"
+        if location and not (location == "india" and india_row) and location not in (
             row["location"].casefold()
         ):
             continue
@@ -776,6 +797,14 @@ def browse(
         ),
         reverse=True
     )
+
+    # Fresher roles first, newest first within each group.
+    filtered.sort(key=lambda row: {
+        "internship": 0,
+        "entry_level": 0,
+        "apprenticeship": 1,
+        "unspecified": 2
+    }.get(row["career_stage"], 3))
 
     return {
 

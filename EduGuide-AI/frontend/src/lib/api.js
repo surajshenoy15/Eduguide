@@ -1,9 +1,17 @@
 const BASE = '/api/v1'
+
+// Lets the top progress bar know when requests start and finish.
+const listeners = new Set()
+export function onNetworkActivity(fn){listeners.add(fn);return ()=>listeners.delete(fn)}
+const emit = delta => listeners.forEach(fn=>{try{fn(delta)}catch{}})
+
 export async function api(path, options={}) {
-  const config = {credentials:'include',...options,headers: options.body instanceof FormData?undefined:{'Content-Type':'application/json',...(options.headers||{})}}
+  const {silent, ...rest} = options
+  const config = {credentials:'include',...rest,headers: rest.body instanceof FormData?undefined:{'Content-Type':'application/json',...(rest.headers||{})}}
   if (config.body && !(config.body instanceof FormData) && typeof config.body!=='string') config.body=JSON.stringify(config.body)
   let response
-  try { response = await fetch(BASE+path,config) } catch { throw Error('Unable to reach the server. Check your connection.') }
+  if (!silent) emit(1)
+  try { response = await fetch(BASE+path,config) } catch { throw Error('Unable to reach the server. Check your connection.') } finally { if (!silent) emit(-1) }
   if (!response.ok) {
     let data={}
     try {data=await response.json()} catch {}

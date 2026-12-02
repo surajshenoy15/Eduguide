@@ -1,5 +1,6 @@
 import json
 import uuid
+from app.core.activity import log_event
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -106,6 +107,9 @@ def create_order(body:dict,db:Session=Depends(get_db),user:User=Depends(current_
     order_id='egu_'+uuid.uuid4().hex[:24]
     payment=Payment(prediction_id=p.id,user_id=user.id,order_id=order_id,amount_paise=settings.prediction_price_paise,payer_phone=payer_phone or None)
     db.add(payment);db.commit()
+    log_event('payment', 'order_created', f'Checkout started: {order_id} for Rs {payment.amount_paise/100:g}',
+              user=user, resource=order_id, details={'prediction_id': p.id, 'amount_inr': payment.amount_paise/100,
+                                                     'simulated': settings.payment_simulated})
     if settings.payment_simulated:
         return {**payment_out(payment),'demo':True}
     try:
@@ -118,6 +122,8 @@ def create_order(body:dict,db:Session=Depends(get_db),user:User=Depends(current_
         # provider failed to create the order.
 
         db.rollback()
+        log_event('payment', 'checkout_failed', f'Cashfree could not create order {order_id}', level='error',
+                  user=user, resource=order_id)
         raise HTTPException(502,'Unable to start checkout. Please try again.')
     payment.payment_session_id=session
     db.commit()

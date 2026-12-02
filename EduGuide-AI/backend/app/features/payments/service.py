@@ -3,6 +3,7 @@
 
 import logging
 
+from app.core.activity import log_event
 from fastapi import HTTPException
 from sqlalchemy import select
 
@@ -138,6 +139,11 @@ def retry_paid_report(db, prediction_id):
 
         db.commit()
 
+        log_event("report", "report_generated", f"Report ready for {prediction.exam} rank {prediction.rank}",
+                  actor_id=prediction.user_id, resource=prediction.id,
+                  details={"recommendations": len((prediction.result or {}).get("recommendations") or [])})
+        _notify_report_ready(db, prediction)
+
         return "paid"
 
     except Exception as exc:
@@ -148,6 +154,9 @@ def retry_paid_report(db, prediction_id):
             "Report generation deferred: %s",
             type(exc).__name__
         )
+        log_event("report", "report_generation_failed",
+                  f"Report for {prediction_id} could not be generated yet", level="error",
+                  resource=prediction_id, details={"error": type(exc).__name__, "message": str(exc)[:300]})
 
         return REPORT_PENDING
 
@@ -209,6 +218,12 @@ def finalize_paid(
 
         payment.status = "PAID"
 
+        log_event("payment", "payment_confirmed",
+                  f"Payment {payment.order_id} confirmed (Rs {payment.amount_paise/100:g})",
+                  actor_id=payment.user_id, resource=payment.order_id,
+                  details={"prediction_id": prediction.id, "amount_inr": payment.amount_paise / 100,
+                           "provider_payment_id": external_payment_id})
+
         payment.cf_payment_id = (
             external_payment_id
             or payment.cf_payment_id
@@ -226,3 +241,17 @@ def finalize_paid(
     return retry_paid_report(
         db,prediction_id
     )
+
+
+def _notify_report_ready(db, prediction):
+    """Email the student their report PDF (best effort, never blocks)."""
+    try:
+        from app.core.models import User
+        from app.features.reports.delivery import email_report, select_renderer
+
+        user = db.get(User, prediction.user_id)
+        if not user or not getattr(user, "email", None) or not select_renderer(prediction):
+            return
+        email_report(prediction, user.email, background=True)
+    except Exception as exc:
+        logger.warning("Report email skipped: %s", type(exc).__name__)

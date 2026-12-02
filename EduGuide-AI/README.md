@@ -112,6 +112,8 @@ Copy `.env.example` to `.env`; **never commit `.env`**.
 - **Cashfree:** `CASHFREE_CLIENT_ID`, `CASHFREE_CLIENT_SECRET`, `CASHFREE_ENVIRONMENT=sandbox` while testing. The backend creates an order and returns a payment session ID; the frontend invokes Cashfree's checkout SDK. Configure Cashfree to send payment webhooks to `https://YOUR-API-DOMAIN/api/v1/payments/webhook`. Verify endpoint and settlement with your Cashfree merchant account. Demo confirm is inaccessible in production.
 - **Cloudflare R2:** private bucket and S3-compatible API credentials: `R2_ENDPOINT`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`. Used to archive uploaded raw cutoff files. Paid PDFs are generated on demand; R2 report archiving is not implemented yet.
 - **PostgreSQL:** the DB URL points to the `postgres` container on Compose. For production use managed PostgreSQL or a separately backed-up server.
+- **Admission data (required for College Intelligence):** a new database has no cutoff records, so the branch list stays empty. After `alembic upgrade head`, load the verified KCET/COMEDK dataset once (about 260k records; checksums are verified; safe to re-run):
+  `cd backend && python -m app.seed_admission_data` (add `--replace` to reload).
 - **Docker:** the local Nginx web container proxies `/api` to the internal FastAPI container; for Cloudflare Pages, configure equivalent same-origin API routing. HttpOnly cookies assume a same-site architecture.
 
 ### Production configuration requirements
