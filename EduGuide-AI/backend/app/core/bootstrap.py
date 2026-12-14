@@ -14,7 +14,7 @@ def bootstrap():
         # PostgreSQL schema changes must always come from Alembic.
         Base.metadata.create_all(bind=engine)
     with SessionLocal() as db:
-        admin=db.scalar(select(User).where(User.email==settings.admin_email.lower()))
+        admin=db.scalar(select(User).where(User.email==settings.admin_email.lower(),User.role!='student'))
         if not admin:
             admin=User(email=settings.admin_email.lower(),role='super_admin',password_hash=hash_password(settings.admin_password))
             db.add(admin);db.commit();db.refresh(admin)

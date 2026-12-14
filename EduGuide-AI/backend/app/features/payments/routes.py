@@ -9,7 +9,11 @@ from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.models import Payment, Prediction, User
 from app.core.security import current_user
+from app.core.otp_store import throttle
+from app.core.pricing import price_paise
 from app.integrations import cashfree
+from .trail import capture_gateway_details, record
+from .refunds import apply_provider_refund
 from .service import (
     finalize_paid,
     retry_paid_report,
@@ -29,17 +33,32 @@ settings=get_settings()
 def payment_out(p:Payment):
     return {'order_id':p.order_id,'prediction_id':p.prediction_id,'status':p.status,'amount_inr':p.amount_paise/100}
 
+class OrderInput(BaseModel):
+    # Nothing else is accepted: the price always comes from the server.
+    model_config = {'extra': 'forbid'}
+    prediction_id: str = Field(max_length=40)
+    phone: str = Field(default='', max_length=15)
+
+
+def require_checkout_available():
+    if settings.payment_simulated and not settings.local_site:
+        raise HTTPException(503, 'Payments are not set up on this site yet.')
+
+
 @router.post('/create-order')
-def create_order(body:dict,db:Session=Depends(get_db),user:User=Depends(current_user)):
-    pred_id=body.get('prediction_id')
-    payer_phone = str(body.get('phone') or '')
+def create_order(body:OrderInput,db:Session=Depends(get_db),user:User=Depends(current_user)):
+    require_checkout_available()
+    if not throttle('order:'+user.id,20,600):
+        raise HTTPException(429,'Too many checkout attempts. Try again in 10 minutes.')
+    pred_id=body.prediction_id
+    payer_phone = body.phone
     if not settings.payment_simulated and (len(payer_phone)!=10 or not payer_phone.isdigit()):
         raise HTTPException(422,'A valid 10-digit mobile number is required for Cashfree checkout')
-    p=db.get(Prediction,pred_id) if isinstance(pred_id,str) else None
+    p=db.get(Prediction,pred_id)
     if not p or p.user_id!=user.id:
         raise HTTPException(404,'Prediction request not found')
     if p.status=='paid':
-        raise HTTPException(409,'This report is already paid. Open My Predictions.')
+        raise HTTPException(409,'This report is already paid. Open My reports.')
     if settings.real_staging:
 
         from app.features.predictions.automatic_scope import (
@@ -64,16 +83,19 @@ def create_order(body:dict,db:Session=Depends(get_db),user:User=Depends(current_
         select(Payment)
         .where(
             Payment.prediction_id == p.id,
-            Payment.status == "PAID"
+            Payment.status.in_(("PAID", "REFUNDED"))
         )
         .limit(1)
     )
+
+    if p.status == "refunded" or (already_paid and already_paid.status == "REFUNDED"):
+        raise HTTPException(409, "This report was refunded. Start a new one to buy again.")
 
     if p.status in {"paid",REPORT_PENDING} or already_paid:
 
         raise HTTPException(
             409,
-            "Payment already received. Open My Predictions to retrieve your report."
+            "Payment already received. Open My reports to retrieve your report."
         )
 
     if has_explicit_scope(p):
@@ -87,9 +109,23 @@ def create_order(body:dict,db:Session=Depends(get_db),user:User=Depends(current_
                 409, "No usable coverage for the selected year, round, quota and category."
             )
     assert_checkout_consent(db,p,user)
-    if not settings.payment_simulated and not has_verified_coverage(db,p.exam,p.category):
+    if not settings.test_payments and not has_verified_coverage(db,p.exam,p.category):
         raise HTTPException(409,'No independently reviewed historical records match this exam and category. Payment is unavailable.')
     existing=db.scalar(select(Payment).where(Payment.prediction_id==p.id,Payment.status=='PENDING').order_by(Payment.created_at.desc()))
+    amount_paise = price_paise(db)
+    if existing and existing.amount_paise != amount_paise:
+        # The price changed since this checkout was opened. Close the old order so the student pays
+        # today's price, and only once.
+        if not settings.payment_simulated:
+            try:
+                cashfree.terminate_order(existing.order_id)
+            except Exception:
+                raise HTTPException(409, "Your earlier checkout is still open. Wait a few minutes and try again.")
+        existing.status = 'CLOSED'
+        record(db, existing, 'order_closed', source='system', user=user, status='CLOSED',
+               message=f'Price changed from Rs {existing.amount_paise/100:g} to Rs {amount_paise/100:g} before payment')
+        db.commit()
+        existing = None
     if existing and settings.payment_simulated:
         return {**payment_out(existing),'demo':True}
     if existing and not settings.payment_simulated and existing.payment_session_id:
@@ -105,15 +141,20 @@ def create_order(body:dict,db:Session=Depends(get_db),user:User=Depends(current_
             "An existing checkout requires payment reconciliation. Do not pay again."
         )
     order_id='egu_'+uuid.uuid4().hex[:24]
-    payment=Payment(prediction_id=p.id,user_id=user.id,order_id=order_id,amount_paise=settings.prediction_price_paise,payer_phone=payer_phone or None)
-    db.add(payment);db.commit()
+    payment=Payment(prediction_id=p.id,user_id=user.id,order_id=order_id,amount_paise=amount_paise,payer_phone=payer_phone or None)
+    db.add(payment);db.flush()
+    record(db, payment, 'order_created', source='student', user=user, status='PENDING',
+           message=f'Checkout opened for Rs {amount_paise/100:g}',
+           data={'exam': p.exam, 'rank': str(p.rank), 'category': p.category, 'round': p.round_no,
+                 'gateway': 'simulated' if settings.payment_simulated else f'cashfree-{settings.cashfree_environment}'})
+    db.commit()
     log_event('payment', 'order_created', f'Checkout started: {order_id} for Rs {payment.amount_paise/100:g}',
               user=user, resource=order_id, details={'prediction_id': p.id, 'amount_inr': payment.amount_paise/100,
                                                      'simulated': settings.payment_simulated})
     if settings.payment_simulated:
         return {**payment_out(payment),'demo':True}
     try:
-        remote=cashfree.create_order(order_id,user.email,settings.prediction_price_paise,payer_phone)
+        remote=cashfree.create_order(order_id,user.email,amount_paise,payer_phone)
         session=remote.get('payment_session_id')
         if not session:
             raise ValueError('Missing session ID from Cashfree')
@@ -122,15 +163,21 @@ def create_order(body:dict,db:Session=Depends(get_db),user:User=Depends(current_
         # provider failed to create the order.
 
         db.rollback()
+        record(db, payment, 'checkout_failed', source='cashfree', user=user, message='Cashfree did not open a checkout')
+        db.commit()
         log_event('payment', 'checkout_failed', f'Cashfree could not create order {order_id}', level='error',
                   user=user, resource=order_id)
         raise HTTPException(502,'Unable to start checkout. Please try again.')
     payment.payment_session_id=session
+    payment.gateway={'cf_order_id':remote.get('cf_order_id'),'order_expiry_time':remote.get('order_expiry_time')}
+    record(db, payment, 'checkout_ready', source='cashfree', user=user, status=remote.get('order_status'),
+           message='Cashfree opened the payment page', data={'cf_order_id': remote.get('cf_order_id')})
     db.commit()
     return {**payment_out(payment),'payment_session_id':session,'cashfree_mode':settings.cashfree_environment,'demo':False}
 
 @router.post('/demo/confirm/{order_id}')
 def confirm_demo(order_id:str,db:Session=Depends(get_db),user:User=Depends(current_user)):
+    require_checkout_available()
     if not settings.payment_simulated:
         raise HTTPException(404,'Not available')
     payment=db.scalar(select(Payment).where(Payment.order_id==order_id,Payment.user_id==user.id))
@@ -161,6 +208,8 @@ def confirm_demo(order_id:str,db:Session=Depends(get_db),user:User=Depends(curre
 
 @router.post('/verify/{order_id}')
 def verify_order(order_id:str,db:Session=Depends(get_db),user:User=Depends(current_user)):
+    if not throttle('verify-order:'+user.id,60,600):
+        raise HTTPException(429,'Too many checks. Try again in a few minutes.')
     payment=db.scalar(select(Payment).where(Payment.order_id==order_id,Payment.user_id==user.id))
     if not payment:
         raise HTTPException(404,'Order not found')
@@ -169,6 +218,11 @@ def verify_order(order_id:str,db:Session=Depends(get_db),user:User=Depends(curre
         except Exception: raise HTTPException(502,'Payment provider unavailable. Please retry.')
         if remote.get('order_status')=='PAID' and remote.get('order_currency')=='INR' and round(float(remote.get('order_amount',0))*100)==payment.amount_paise:
             finalize_paid(db,payment)
+            capture_gateway_details(db,payment)
+        else:
+            record(db, payment, 'status_checked', source='student', user=user, status=remote.get('order_status'),
+                   message='Student returned from checkout; payment not confirmed yet')
+            db.commit()
     return {
         **payment_out(payment),
         "report_status":db.get(
@@ -185,18 +239,29 @@ async def cashfree_webhook(request:Request, db:Session=Depends(get_db)):
         raise HTTPException(401,'Invalid webhook signature')
     try: event=json.loads(raw)
     except ValueError: raise HTTPException(400,'Malformed webhook')
-    if event.get('type')!='PAYMENT_SUCCESS_WEBHOOK':
-        return {'acknowledged':True}
     data=event.get('data') or {}
+    if event.get('type')=='REFUND_STATUS_WEBHOOK':
+        apply_provider_refund(db,data.get('refund') or {},source='cashfree')
+        return {'acknowledged':True}
     order=data.get('order') or {}
     payment_data=data.get('payment') or {}
     order_id=order.get('order_id')
-    record=db.scalar(select(Payment).where(Payment.order_id==order_id))
-    if not record:
+    payment=db.scalar(select(Payment).where(Payment.order_id==order_id))
+    if not payment:
+        return {'acknowledged':True}
+    if event.get('type')!='PAYMENT_SUCCESS_WEBHOOK':
+        if event.get('type') in ('PAYMENT_FAILED_WEBHOOK','PAYMENT_USER_DROPPED_WEBHOOK'):
+            failed=event['type']=='PAYMENT_FAILED_WEBHOOK'
+            reason=(data.get('error_details') or {}).get('error_description') or payment_data.get('payment_message') or ''
+            record(db, payment, 'payment_failed' if failed else 'payment_abandoned', source='cashfree',
+                   status=payment_data.get('payment_status'), message=(reason or ('Payment failed' if failed else 'Student left the payment page'))[:300],
+                   data=payment_data)
+            db.commit()
         return {'acknowledged':True}
     if (payment_data.get('payment_status')=='SUCCESS' and order.get('order_currency')=='INR'
-          and round(float(order.get('order_amount',0))*100)==record.amount_paise):
-        finalize_paid(db,record,str(payment_data.get('cf_payment_id','')))
+          and round(float(order.get('order_amount',0))*100)==payment.amount_paise):
+        finalize_paid(db,payment,str(payment_data.get('cf_payment_id','')))
+        capture_gateway_details(db,payment,payment_data)
     return {'acknowledged':True}
 
 

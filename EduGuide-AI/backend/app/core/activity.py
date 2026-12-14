@@ -21,6 +21,8 @@ import uuid
 from contextvars import ContextVar
 from datetime import datetime, timedelta, timezone
 
+from app.core.client_info import describe_device, header_location, locate, wants_location
+
 log = logging.getLogger("eduguide.activity")
 
 CATEGORIES = ("http", "auth", "prediction", "payment", "report", "email", "assistant", "career", "admin", "system")
@@ -28,7 +30,8 @@ LEVELS = ("info", "warning", "error")
 
 SECRET_KEYS = ("password", "passwd", "secret", "token", "api_key", "apikey", "otp", "code", "cookie",
                "authorization", "pepper", "card", "upi", "cvv")
-SKIP_PATHS = ("/health", "/api/v1/admin/logs", "/api/v1/admin/system")   # health checks and the log viewer itself
+# Exact paths: health checks and the log viewer's own polling. Exports and log details ARE recorded.
+SKIP_PATHS = frozenset(("/health", "/api/v1/admin/logs", "/api/v1/admin/logs/summary", "/api/v1/admin/system"))
 
 _request: ContextVar[dict | None] = ContextVar("eduguide_request", default=None)
 _queue: "queue.Queue[dict]" = queue.Queue(maxsize=20000)
@@ -88,6 +91,8 @@ def log_event(category: str, event: str, message: str = "", *, level: str = "inf
             "actor_role": getattr(user, "role", None) or ctx.get("actor_role"),
             "ip": ctx.get("ip"),
             "user_agent": ctx.get("user_agent"),
+            "device": ctx.get("device"),
+            "location": ctx.get("location"),
             "method": extra.get("method", ctx.get("method")),
             "path": extra.get("path", ctx.get("path")),
             "status_code": extra.get("status_code"),
@@ -157,6 +162,10 @@ def _writer():
             pass
         if batch:
             try:
+                for entry in batch:
+                    if entry.get("ip") and not entry.get("location") \
+                            and wants_location(entry["category"], entry.get("actor_role")):
+                        entry["location"] = locate(entry["ip"])
                 with SessionLocal() as db:
                     _resolve_emails(db, batch)
                     db.bulk_insert_mappings(ActivityLog, batch)
@@ -185,25 +194,10 @@ def flush(timeout: float = 3.0) -> None:
 
 # ---------- request middleware ----------
 
-def _actor_from_cookie(request):
-    from app.core.security import COOKIE_NAME
-    token = request.cookies.get(COOKIE_NAME)
-    if not token:
-        return {}
-    try:
-        import jwt
-        from app.core.config import get_settings
-        payload = jwt.decode(token, get_settings().secret_key, algorithms=["HS256"])
-        return {"actor_id": payload.get("sub"), "actor_role": payload.get("role")}
-    except Exception:
-        return {}
-
-
 def client_ip(request):
-    forwarded = request.headers.get("x-forwarded-for")
-    if forwarded:
-        return forwarded.split(",")[0].strip()[:64]
-    return (request.client.host if request.client else "")[:64]
+    """Believes a forwarded address only from our own proxy, so it can't be faked in the audit trail."""
+    from app.core.client_net import client_ip as resolve
+    return resolve(request)
 
 
 class ActivityMiddleware:
@@ -219,11 +213,13 @@ class ActivityMiddleware:
 
         request = Request(scope)
         path = request.url.path
-        tracked = path.startswith("/api/") and request.method != "OPTIONS" and not path.startswith(SKIP_PATHS)
+        tracked = path.startswith("/api/") and request.method != "OPTIONS" and path not in SKIP_PATHS
         request_id = request.headers.get("x-request-id", uuid.uuid4().hex)[:40]
         ctx = {"request_id": request_id, "ip": client_ip(request),
                "user_agent": request.headers.get("user-agent", "")[:300],
-               "method": request.method, "path": path, **_actor_from_cookie(request)}
+               "device": describe_device(request.headers.get("user-agent")),
+               "location": header_location(request.headers),
+               "method": request.method, "path": path}   # who it is gets added when the session is checked
         token = _request.set(ctx)
         started = time.perf_counter()
         status = {"code": 500}

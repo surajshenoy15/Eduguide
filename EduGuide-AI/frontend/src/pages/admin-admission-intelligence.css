@@ -15,11 +15,11 @@
  font-size:28px;
 }
 .ai-admin-header p {
- color:#64748b;
+ color:#111111;
 }
 .ai-admin-blockers {
  padding:22px;
- border-left:4px solid #d97706;
+ border-left:4px solid #111111;
 }
 .ai-admin-blockers h3 {
  display:flex;
@@ -52,7 +52,7 @@
  gap:8px;
  min-height:44px;
  padding:0 12px;
- border:1px solid #dbe5df;
+ border:1px solid #e2e2e2;
  border-radius:9px;
 }
 .ai-admin-search input {
@@ -64,7 +64,7 @@
  color:inherit;
 }
 .ai-admin-record {
- border:1px solid #dbe5df;
+ border:1px solid #e2e2e2;
  border-radius:10px;
  margin:10px 0;
 }
@@ -77,11 +77,11 @@
  display:block;
  margin:6px 0 0 14px;
  font-size:11px;
- color:#64748b;
+ color:#111111;
 }
 .ai-admin-details {
  padding:14px;
- border-top:1px solid #dbe5df;
+ border-top:1px solid #e2e2e2;
 }
 .ai-admin-field {
  margin:12px 0;
@@ -99,8 +99,8 @@
  font-size:12px;
  padding:12px;
  border-radius:8px;
- background:#f4f7f5;
- color:#183b2c;
+ background:#f6f6f6;
+ color:#111111;
 }
 .ai-admin-pagination {
  display:flex;

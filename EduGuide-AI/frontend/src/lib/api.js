@@ -16,7 +16,10 @@ export async function api(path, options={}) {
     let data={}
     try {data=await response.json()} catch {}
     const message=typeof data.detail==='string'?data.detail:Array.isArray(data.detail)?data.detail.map(x=>x.msg).join('; '):`Request failed (${response.status})`
-    const error=Error(message); error.status=response.status; throw error
+    const error=Error(message); error.status=response.status
+    // The server ended this session (expired, signed out elsewhere or blocked): let the page say so.
+    if (response.status===401 && !/\/(me|login|verify|setup)$/.test(path)) window.dispatchEvent(new CustomEvent('eduguide:signed-out',{detail:{staff:/^\/(auth\/)?admin/.test(path)}}))
+    throw error
   }
   if (options.raw) return response
   return response.json()

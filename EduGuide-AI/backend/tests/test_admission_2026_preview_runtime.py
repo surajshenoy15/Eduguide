@@ -8,7 +8,7 @@ from types import SimpleNamespace
 from fastapi.testclient import TestClient
 
 from app.main import app
-from app.core.security import current_user
+from app.core.security import current_staff
 
 from app.features.predictions import (
     admission_2026_preview_api as preview
@@ -34,7 +34,7 @@ base = {
     "limit": 15
 }
 
-app.dependency_overrides[current_user] = (
+app.dependency_overrides[current_staff] = (
     lambda: SimpleNamespace(role="super_admin")
 )
 
@@ -47,10 +47,10 @@ os.environ[preview.FLAG] = "1"
 
 app.dependency_overrides.clear()
 
-assert client.get(COVERAGE).status_code == 401
-assert client.post(PATH, json=base).status_code == 401
+assert client.get(COVERAGE).status_code == 404
+assert client.post(PATH, json=base).status_code == 404
 
-app.dependency_overrides[current_user] = (
+app.dependency_overrides[current_staff] = (
     lambda: SimpleNamespace(role="student")
 )
 
@@ -59,7 +59,7 @@ assert client.post(PATH, json=base).status_code == 403
 
 print("ADMIN_DEPENDENCY_DENIAL: PASS")
 
-app.dependency_overrides[current_user] = (
+app.dependency_overrides[current_staff] = (
     lambda: SimpleNamespace(role="super_admin")
 )
 

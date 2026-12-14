@@ -4,6 +4,7 @@ Snapshots stay in predictions.result JSON. Neither operation looks up a fresh
 cutoff or recomputes admission guidance, preserving historic paid reports.
 """
 import hashlib
+from decimal import Decimal
 import json
 
 from fastapi import HTTPException
@@ -55,6 +56,22 @@ def saved_ids(prediction, catalogue=None):
     return list(dict.fromkeys(i for i in saved if isinstance(i, str) and i in catalogue))[:MAX_SAVED]
 
 
+def _display(prediction, raw):
+    """Readable names and the Reach / Target / Safer band, shared with the PDF and the chatbot."""
+    from app.features.reports.priority_report import describe_option
+    try:
+        option = describe_option(prediction, raw)
+    except Exception:
+        return None
+    out = {k: (float(v) if isinstance(v, Decimal) else v) for k, v in option.items()}
+    try:
+        from .college_facts import college_facts
+        out['facts'] = college_facts(prediction.exam, raw)
+    except Exception:
+        out['facts'] = {}       # extra facts never stop a paid report from opening
+    return out
+
+
 def view_result(prediction):
     """Decorate the API response only; legacy purchased snapshots remain valid."""
     result = prediction.result if isinstance(prediction.result, dict) else {}
@@ -64,7 +81,7 @@ def view_result(prediction):
         if not isinstance(raw, dict):
             continue
         uid = programme_id(prediction.exam, raw)
-        recommendations.append({**raw, 'programme_id': uid})
+        recommendations.append({**raw, 'programme_id': uid, 'display': _display(prediction, raw)})
     return {**result, 'recommendations': recommendations,
             'shortlist_programme_ids': saved_ids(prediction, catalogue)}
 

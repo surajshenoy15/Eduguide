@@ -53,10 +53,10 @@ def test_full_paid_student_flow(client):
 
 def test_user_isolation_and_admin_otp_protection(client):
     student_login(client,'student-two@example.org')
-    r=client.post('/api/v1/auth/otp/request',json={'email':'root-test@example.com'})
-    assert r.status_code==403
+    # An emailed code never opens the console, even for a super admin's address.
+    student_login(client,'root-test@example.com')
     r=client.post('/api/v1/admin/imports',files={'file':('x.csv','exam,year')})
-    assert r.status_code==403
+    assert r.status_code==404
     client.post('/api/v1/auth/logout',json={})
 
 

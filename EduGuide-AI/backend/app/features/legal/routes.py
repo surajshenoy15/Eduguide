@@ -62,7 +62,7 @@ class AcceptanceInput(BaseModel):
     disclaimer_ack: bool
     optional_email_opt_in: bool = False
     locale: Literal['en-IN'] = 'en-IN'
-    source_screen: Literal['predict/review'] = 'predict/review'
+    source_screen: Literal['predict/review', 'unlock'] = 'predict/review'
 
 
 def attribute_hash(value: str | None):

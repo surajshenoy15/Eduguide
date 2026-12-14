@@ -1,16 +1,22 @@
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react'
-import {Link, useNavigate, useSearchParams} from 'react-router-dom'
+import {Link, useLocation, useNavigate, useSearchParams} from 'react-router-dom'
 import {
-  Activity, AlertTriangle, ArrowRight, ArrowUpRight, BookOpen, Check, ChevronLeft, ChevronRight, CircleDot,
-  Clock, Copy, CreditCard, Database, Download, FileText, Gauge, GraduationCap, HeartPulse, LayoutDashboard,
+  Activity, AlertTriangle, ArrowRight, ArrowUpRight, Ban, BookOpen, Check, ChevronLeft, ChevronRight, CircleDot,
+  Clock, Copy, CreditCard, Database, Download, FileText, Gauge, GraduationCap, HeartPulse, IndianRupee, LayoutDashboard,
   LockKeyhole, LogOut, Mail, Menu, MessageSquare, Pause, Play, Plus, RefreshCcw, Search, Server, Shield,
-  ShieldCheck, Users, Wallet, X, Zap,
+  ShieldCheck, UserCog, Users, Wallet, X, Zap,
 } from 'lucide-react'
-import {Brand, Button, Field, Loader, Modal, notify, useAuth} from '../components/UI'
+import {Brand, Button, Field, Loader, Modal, notify} from '../components/UI'
 import {BrandLoader, CountUp} from '../components/Motion'
 import {api, formatDate, rupees} from '../lib/api'
 import AdminDataIntegrity from './AdminDataIntegrity'
 import AdminAdmissionIntelligence from './AdminAdmissionIntelligence'
+import Payments from '../features/admin/Payments'
+import Pricing from '../features/admin/Pricing'
+import Team from '../features/admin/Team'
+import {useStaff} from '../features/admin/staff'
+import {Drawer, Facts, Section, StatusPill, copyText, dateTime, humanEvent, timeAgo} from '../features/admin/kit'
+import '../features/admin/console.css'
 
 /* ---------- helpers ---------- */
 
@@ -28,30 +34,13 @@ const CATEGORY_META = {
 }
 const WINDOWS = [['1h', 'Last hour'], ['24h', 'Last 24 hours'], ['7d', 'Last 7 days'], ['30d', 'Last 30 days'], ['90d', 'Last 90 days']]
 
-function timeAgo(iso) {
-  if (!iso) return '—'
-  const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000)
-  if (s < 45) return 'just now'
-  if (s < 3600) return `${Math.round(s / 60)}m ago`
-  if (s < 86400) return `${Math.round(s / 3600)}h ago`
-  return `${Math.round(s / 86400)}d ago`
-}
-const dateTime = iso => iso ? new Date(iso).toLocaleString('en-IN', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit'}) : '—'
 const clockTime = iso => iso ? new Date(iso).toLocaleTimeString('en-IN', {hour: '2-digit', minute: '2-digit', second: '2-digit'}) : '—'
-const humanEvent = e => String(e || '').replace(/_/g, ' ')
-
 function CategoryBadge({category}) {
   const meta = CATEGORY_META[category] || CATEGORY_META.system
   const Icon = meta.icon
   return <span className={'ac-cat ac-cat-' + category}><Icon size={12}/>{meta.label}</span>
 }
 const LevelDot = ({level}) => <span className={'ac-level ac-level-' + level} title={level}/>
-function StatusPill({status}) {
-  const value = String(status || '').toLowerCase()
-  const tone = ['paid', 'published', 'success', 'ok'].includes(value) ? 'ok' : ['failed', 'error', 'cancelled'].includes(value) ? 'err' : 'warn'
-  return <span className={'ac-pill ac-pill-' + tone}>{String(status || '—').replace(/_/g, ' ')}</span>
-}
-
 function useHotkey(key, handler) {
   useEffect(() => {
     const fn = e => {
@@ -66,12 +55,12 @@ function useHotkey(key, handler) {
 /* ---------- sign in ---------- */
 
 export function AdminLogin() {
-  const navigate = useNavigate(), {user, setUser} = useAuth()
+  const navigate = useNavigate(), {user} = useStaff(), {state} = useLocation()
   const [email, setEmail] = useState(''), [password, setPassword] = useState(''), [busy, setBusy] = useState(false), [error, setError] = useState('')
-  useEffect(() => { if (['super_admin', 'data_admin'].includes(user?.role)) navigate('/admin') }, [user, navigate])
+  useEffect(() => { if (user) navigate('/admin', {replace: true}) }, [user, navigate])
   const login = async e => {
     e.preventDefault(); setBusy(true); setError('')
-    try { const r = await api('/auth/admin/login', {method: 'POST', body: {email, password}}); setUser(r.user); notify.success('Welcome back'); navigate('/admin') }
+    try { await api('/auth/admin/login', {method: 'POST', body: {email, password}}); notify.success('Welcome back'); navigate('/admin', {replace: true}) }
     catch (err) { setError(err.message) } finally { setBusy(false) }
   }
   return <div className="ac-login">
@@ -79,7 +68,7 @@ export function AdminLogin() {
       <Brand/>
       <div>
         <span className="ac-login-kicker">Operations console</span>
-        <h2>Every request, payment and email: visible in one place.</h2>
+        <h2>Every request, payment and email in one place.</h2>
         <ul>
           <li><Activity size={16}/> Live activity log with full request details</li>
           <li><Wallet size={16}/> Payments, reports and student history</li>
@@ -93,6 +82,7 @@ export function AdminLogin() {
         <span className="ac-login-icon"><LockKeyhole size={20}/></span>
         <h1>Sign in to the console</h1>
         <p>Use your staff email and password.</p>
+        {!error && state?.expired && <div className="ac-alert" role="status">You were signed out because of inactivity, or from another device. Sign in again.</div>}
         {error && <div className="ac-alert" role="alert"><AlertTriangle size={16}/>{error}</div>}
         <Field label="Staff email"><input required autoFocus className="input" type="email" autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} placeholder="admin@eduguide.in"/></Field>
         <Field label="Password"><input required type="password" autoComplete="current-password" className="input" value={password} onChange={e => setPassword(e.target.value)} placeholder="••••••••••"/></Field>
@@ -106,22 +96,26 @@ export function AdminLogin() {
 /* ---------- console shell ---------- */
 
 const NAV = [
-  ['Monitor', [['overview', 'Overview', LayoutDashboard], ['logs', 'Activity logs', Activity, 'super'], ['system', 'System health', Gauge]]],
-  ['People & revenue', [['students', 'Students', Users], ['payments', 'Payments', Wallet]]],
-  ['Data', [['imports', 'Cutoff datasets', Database], ['admission', 'Admission intelligence', ShieldCheck], ['research', 'Career research', BookOpen]]],
+  ['Monitor', [['overview', 'Overview', LayoutDashboard], ['logs', 'Activity logs', Activity, 'logs'], ['system', 'System health', Gauge, 'system']]],
+  ['Business', [['payments', 'Payments', Wallet, 'payments'], ['pricing', 'Pricing', IndianRupee, 'pricing'], ['students', 'Students', Users, 'students']]],
+  ['Data', [['imports', 'Cutoff datasets', Database, 'data'], ['admission', 'Admission intelligence', ShieldCheck, 'data'], ['research', 'Career research', BookOpen, 'research']]],
+  ['Access', [['team', 'Team and roles', UserCog, 'super']]],
 ]
+const ROLE_NAME = {super_admin: 'Super admin', admin: 'Admin', data_admin: 'Data admin'}
 
 export default function Admin() {
-  const {user, logout, loading} = useAuth(), navigate = useNavigate()
+  const {user, logout, loading, expired} = useStaff(), navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const [menu, setMenu] = useState(false)
-  const isStaff = ['super_admin', 'data_admin'].includes(user?.role)
+  const isStaff = Boolean(user)
   const isSuper = user?.role === 'super_admin'
-  const items = NAV.flatMap(([, list]) => list).filter(i => i[3] !== 'super' || isSuper)
+  // The server checks every request too; this only hides what would be refused.
+  const can = need => !need || isSuper || (user?.permissions || []).includes(need)
+  const items = NAV.flatMap(([, list]) => list).filter(i => can(i[3]))
   const active = items.some(i => i[0] === params.get('tab')) ? params.get('tab') : 'overview'
   const go = useCallback(tab => { setParams(tab === 'overview' ? {} : {tab}); setMenu(false) }, [setParams])
 
-  useEffect(() => { if (!loading && !isStaff) navigate('/admin/login') }, [loading, isStaff, navigate])
+  useEffect(() => { if (!loading && !isStaff) navigate('/admin/login', {replace: true, state: {expired}}) }, [loading, isStaff, expired, navigate])
   if (loading) return <div className="ac-boot"><BrandLoader/><span>Opening console</span></div>
   if (!isStaff) return null
   const current = items.find(i => i[0] === active)
@@ -130,9 +124,9 @@ export default function Admin() {
     <aside className={'ac-sidebar' + (menu ? ' open' : '')}>
       <div className="ac-sidebar-top"><Brand/><button className="ac-icon-btn ac-only-mobile" onClick={() => setMenu(false)} aria-label="Close menu"><X size={18}/></button></div>
       <nav>
-        {NAV.map(([group, list]) => <div className="ac-nav-group" key={group}>
+        {NAV.filter(([, list]) => list.some(i => can(i[3]))).map(([group, list]) => <div className="ac-nav-group" key={group}>
           <span>{group}</span>
-          {list.filter(i => i[3] !== 'super' || isSuper).map(([id, label, Icon]) =>
+          {list.filter(i => can(i[3])).map(([id, label, Icon]) =>
             <button key={id} className={active === id ? 'active' : ''} onClick={() => go(id)} aria-current={active === id ? 'page' : undefined}>
               <Icon size={17}/><span>{label}</span>
             </button>)}
@@ -140,8 +134,7 @@ export default function Admin() {
       </nav>
       <div className="ac-me">
         <span className="ac-avatar">{user.email[0].toUpperCase()}</span>
-        <div><b>{user.role === 'super_admin' ? 'Super admin' : 'Data admin'}</b><small title={user.email}>{user.email}</small></div>
-        <button className="ac-icon-btn" title="Sign out" aria-label="Sign out" onClick={async () => { await logout(); navigate('/admin/login') }}><LogOut size={16}/></button>
+        <div><b>{user.name || ROLE_NAME[user.role]}</b><small title={user.email}>{user.email}</small></div>
       </div>
     </aside>
     {menu && <div className="ac-scrim" onClick={() => setMenu(false)}/>}
@@ -150,17 +143,20 @@ export default function Admin() {
         <button className="ac-icon-btn ac-only-mobile" onClick={() => setMenu(true)} aria-label="Open menu"><Menu size={18}/></button>
         <div className="ac-crumbs"><span>Console</span><ChevronRight size={14}/><b>{current?.[1]}</b></div>
         <div className="ac-topbar-right">
-          {isSuper && <button className="ac-search-trigger" onClick={() => go('logs')}><Search size={15}/><span>Search logs</span><kbd>/</kbd></button>}
+          {can('logs') && <button className="ac-search-trigger" onClick={() => go('logs')}><Search size={15}/><span>Search logs</span><kbd>/</kbd></button>}
           <span className="ac-live"><span/>Live</span>
-          <a className="ac-icon-btn" href="/" target="_blank" rel="noreferrer" title="Open site"><ArrowUpRight size={16}/></a>
+          <a className="ac-icon-btn" href="/" target="_blank" rel="noreferrer" title="Open site" aria-label="Open site"><ArrowUpRight size={16}/></a>
+          <button type="button" className="ac-signout" onClick={logout}><LogOut size={15} aria-hidden="true"/>Sign out</button>
         </div>
       </header>
       <main className="ac-content" key={active}>
-        {active === 'overview' && <Overview isSuper={isSuper} go={go}/>}
+        {active === 'overview' && <Overview canLogs={can('logs')} go={go}/>}
         {active === 'logs' && <LogExplorer/>}
         {active === 'system' && <SystemHealth/>}
         {active === 'students' && <Students/>}
         {active === 'payments' && <Payments/>}
+        {active === 'pricing' && <Pricing/>}
+        {active === 'team' && <Team/>}
         {active === 'imports' && <Section title="Cutoff datasets" lead="Upload, validate, review and publish official cutoff files."><AdminDataIntegrity user={user}/></Section>}
         {active === 'admission' && <Section title="Admission intelligence" lead="Reviewed admission evidence used by College Intelligence."><AdminAdmissionIntelligence/></Section>}
         {active === 'research' && <Research/>}
@@ -169,27 +165,20 @@ export default function Admin() {
   </div>
 }
 
-function Section({title, lead, actions, children}) {
-  return <>
-    <div className="ac-page-head"><div><h1>{title}</h1>{lead && <p>{lead}</p>}</div>{actions && <div className="ac-page-actions">{actions}</div>}</div>
-    {children}
-  </>
-}
-
 /* ---------- overview ---------- */
 
-function Overview({isSuper, go}) {
+function Overview({canLogs, go}) {
   const [stats, setStats] = useState(null), [summary, setSummary] = useState(null), [feed, setFeed] = useState([])
   const load = useCallback(async (silent = false) => {
     try {
       const [s, sum, f] = await Promise.all([
         api('/admin/overview', {silent}),
-        isSuper ? api('/admin/logs/summary?window=24h', {silent}) : Promise.resolve(null),
-        isSuper ? api('/admin/logs?window=7d&page_size=10&events_only=true', {silent}) : Promise.resolve({items: []}),
+        canLogs ? api('/admin/logs/summary?window=24h', {silent}) : Promise.resolve(null),
+        canLogs ? api('/admin/logs?window=7d&page_size=10&events_only=true', {silent}) : Promise.resolve({items: []}),
       ])
       setStats(s); setSummary(sum); setFeed((f.items || []).filter(i => i.category !== 'http').slice(0, 10))
     } catch (e) { if (!silent) notify.error(e.message) }
-  }, [isSuper])
+  }, [canLogs])
   useEffect(() => { load(); const t = setInterval(() => load(true), 15000); return () => clearInterval(t) }, [load])
   if (!stats) return <Loader label="Loading overview"/>
 
@@ -197,7 +186,8 @@ function Overview({isSuper, go}) {
   const kpis = [
     ['Students', stats.students, Users, 'Accounts created via email sign-in'],
     ['Reports sold', stats.paid_reports, FileText, `${stats.predictions} predictions started`],
-    ['Revenue', stats.revenue_inr, Wallet, 'Gross, before fees and taxes', v => rupees(Math.round(v))],
+    ...(stats.revenue_inr == null ? [] : [['Revenue', stats.revenue_inr, Wallet, stats.refunded_inr ? `After ${rupees(stats.refunded_inr)} refunded` : 'Before fees and taxes', v => rupees(Math.round(v))]]),
+    ['Report price', stats.price_inr, IndianRupee, 'What students pay now', v => rupees(Math.round(v))],
     ...(summary ? [
       ['Requests · 24h', summary.requests, Server, `${summary.unique_visitors} visitors · ${summary.signed_in_users} signed in`],
       ['Error rate · 24h', errorRate, AlertTriangle, `${summary.server_errors} server · ${summary.client_errors} client errors`, v => v.toFixed(2) + '%'],
@@ -208,7 +198,7 @@ function Overview({isSuper, go}) {
     <div className="ac-page-head">
       <div><h1>Good {new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 17 ? 'afternoon' : 'evening'}.</h1>
         <p>Here's what's happening on EduGuide right now.</p></div>
-      {isSuper && <div className="ac-page-actions"><Button variant="secondary" icon={Activity} onClick={() => go('logs')}>Open activity logs</Button></div>}
+      {canLogs && <div className="ac-page-actions"><Button variant="secondary" icon={Activity} onClick={() => go('logs')}>Open activity logs</Button></div>}
     </div>
     <div className="ac-kpis">
       {kpis.map(([label, value, Icon, hint, format]) => <div className="ac-kpi ac-reveal" key={label}>
@@ -219,7 +209,7 @@ function Overview({isSuper, go}) {
     </div>
     {summary && <div className="ac-grid-2">
       <section className="ac-card ac-reveal">
-        <div className="ac-card-head"><div><h3>Traffic, last 24 hours</h3><p>API requests per hour, server errors in red</p></div></div>
+        <div className="ac-card-head"><div><h3>Traffic, last 24 hours</h3><p>Requests per hour. Solid black marks server errors</p></div></div>
         <TrafficChart timeline={summary.timeline}/>
       </section>
       <section className="ac-card ac-reveal">
@@ -228,7 +218,7 @@ function Overview({isSuper, go}) {
       </section>
     </div>}
     <div className="ac-grid-2">
-      {isSuper && <section className="ac-card ac-reveal">
+      {canLogs && <section className="ac-card ac-reveal">
         <div className="ac-card-head"><div><h3>Live activity</h3><p>Latest sign-ins, payments, reports and emails</p></div>
           <button className="ac-link" onClick={() => go('logs')}>All logs <ArrowRight size={14}/></button></div>
         <ul className="ac-feed">
@@ -318,7 +308,7 @@ function LogExplorer() {
 
   return <>
     <div className="ac-page-head">
-      <div><h1>Activity logs</h1><p>Every API request and platform event, with who, when, where and how long.</p></div>
+      <div><h1>Activity logs</h1><p>Every API request and platform event, with who, when, from which device and where.</p></div>
       <div className="ac-page-actions">
         <button className={'ac-toggle' + (live ? ' on' : '')} onClick={() => setLive(v => !v)} aria-pressed={live}>
           {live ? <Pause size={14}/> : <Play size={14}/>}{live ? 'Live tail on' : 'Live tail'}
@@ -329,7 +319,7 @@ function LogExplorer() {
     </div>
 
     <div className="ac-filters">
-      <div className="ac-search"><Search size={15}/><input ref={searchRef} value={query} onChange={e => setQuery(e.target.value)} placeholder="Search events, emails, paths, IPs or request IDs" aria-label="Search logs"/>{query ? <button onClick={() => setQuery('')} aria-label="Clear"><X size={14}/></button> : <kbd>/</kbd>}</div>
+      <div className="ac-search"><Search size={15}/><input ref={searchRef} value={query} onChange={e => setQuery(e.target.value)} placeholder="Email, event, path, IP, city or device" aria-label="Search logs"/>{query ? <button onClick={() => setQuery('')} aria-label="Clear"><X size={14}/></button> : <kbd>/</kbd>}</div>
       <select className="ac-select" value={filters.window} onChange={e => { setFilters(f => ({...f, window: e.target.value})); setPage(1) }} aria-label="Time range">
         {WINDOWS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
       </select>
@@ -354,14 +344,15 @@ function LogExplorer() {
       {!data ? <div className="ac-pad"><Loader label="Loading logs"/></div> : <>
         <div className="ac-table-wrap">
           <table className="ac-table ac-logs">
-            <thead><tr><th style={{width: 120}}>Time</th><th style={{width: 130}}>Area</th><th>Event</th><th>Who</th><th className="num" style={{width: 110}}>Result</th></tr></thead>
+            <thead><tr><th style={{width: 120}}>Time</th><th style={{width: 130}}>Area</th><th>Event</th><th>Who</th><th>Device and location</th><th className="num" style={{width: 110}}>Result</th></tr></thead>
             <tbody>
               {data.items.map(item => <tr key={item.id} className={'lv-row-' + item.level + (selected === item.id ? ' selected' : '')} onClick={() => setSelected(item.id)} tabIndex={0} onKeyDown={e => e.key === 'Enter' && setSelected(item.id)}>
                 <td><span className="ac-time" title={dateTime(item.created_at)}>{clockTime(item.created_at)}</span><small>{timeAgo(item.created_at)}</small></td>
                 <td><CategoryBadge category={item.category}/></td>
                 <td className="ac-event"><LevelDot level={item.level}/><div><b>{item.category === 'http' ? <span className="mono">{item.method} {item.path?.replace('/api/v1', '')}</span> : (item.message || humanEvent(item.event))}</b>
-                  <small>{item.category === 'http' ? (item.ip || '') : humanEvent(item.event)}{item.resource ? ' · ' + item.resource : ''}</small></div></td>
-                <td className="ac-who">{item.actor_email ? <><b>{item.actor_email}</b><small>{item.actor_role || ''}</small></> : <span className="ac-muted">anonymous</span>}</td>
+                  <small>{[item.category !== 'http' && humanEvent(item.event), item.resource].filter(Boolean).join(' · ')}</small></div></td>
+                <td className="ac-who">{item.actor_email ? <><b>{item.actor_email}</b><small>{ROLE_NAME[item.actor_role] || item.actor_role || ''}</small></> : <span className="ac-muted">Not signed in</span>}</td>
+                <td className="ac-from">{item.device || '—'}<small>{[item.location, item.ip].filter(Boolean).join(' · ')}</small></td>
                 <td className="num">{item.status_code ? <span className={'ac-code c' + String(item.status_code)[0]}>{item.status_code}</span> : null}{item.duration_ms != null && <small className="ac-ms">{item.duration_ms} ms</small>}</td>
               </tr>)}
             </tbody>
@@ -383,13 +374,12 @@ function LogDrawer({id, onClose, onPick}) {
   const [entry, setEntry] = useState(null)
   useEffect(() => { setEntry(null); api('/admin/logs/' + id, {silent: true}).then(setEntry).catch(e => { notify.error(e.message); onClose() }) }, [id, onClose])
   useEffect(() => { const fn = e => e.key === 'Escape' && onClose(); window.addEventListener('keydown', fn); return () => window.removeEventListener('keydown', fn) }, [onClose])
-  const copy = async text => { try { await navigator.clipboard.writeText(text); notify.success('Copied') } catch { notify.error('Copy failed') } }
   const fields = entry ? [
     ['When', dateTime(entry.created_at)], ['Level', entry.level], ['Area', CATEGORY_META[entry.category]?.label],
     ['Event', humanEvent(entry.event)], ['User', entry.actor_email], ['Role', entry.actor_role], ['User ID', entry.actor_id],
-    ['IP address', entry.ip], ['Request', entry.method && `${entry.method} ${entry.path}`], ['Status', entry.status_code],
+    ['Device', entry.device], ['Location', entry.location], ['IP address', entry.ip], ['Request', entry.method && `${entry.method} ${entry.path}`], ['Status', entry.status_code],
     ['Duration', entry.duration_ms != null && `${entry.duration_ms} ms`], ['Resource', entry.resource],
-    ['Request ID', entry.request_id], ['Device', entry.user_agent],
+    ['Request ID', entry.request_id], ['Browser string', entry.user_agent],
   ].filter(([, v]) => v !== null && v !== undefined && v !== '' && v !== false) : []
   return <div className="ac-drawer-wrap" onMouseDown={e => e.target === e.currentTarget && onClose()}>
     <aside className="ac-drawer" role="dialog" aria-modal="true" aria-label="Log entry">
@@ -397,7 +387,7 @@ function LogDrawer({id, onClose, onPick}) {
         <button className="ac-icon-btn" onClick={onClose} aria-label="Close"><X size={18}/></button></header>
       {!entry ? <div className="ac-pad"><Loader label="Loading entry"/></div> : <div className="ac-drawer-body">
         <dl className="ac-dl">{fields.map(([k, v]) => <React.Fragment key={k}><dt>{k}</dt><dd className={['Request ID', 'User ID', 'Request', 'IP address'].includes(k) ? 'mono' : ''}>{String(v)}</dd></React.Fragment>)}</dl>
-        <div className="ac-json-head"><h4>Details</h4><button className="ac-link" onClick={() => copy(JSON.stringify(entry, null, 2))}><Copy size={13}/> Copy entry</button></div>
+        <div className="ac-json-head"><h4>Details</h4><button className="ac-link" onClick={() => copyText(JSON.stringify(entry, null, 2))}><Copy size={13}/> Copy entry</button></div>
         <pre className="ac-json">{JSON.stringify(entry.details || {}, null, 2)}</pre>
         {entry.related?.length > 0 && <>
           <h4 className="ac-subhead">Same request ({entry.related.length})</h4>
@@ -438,7 +428,8 @@ function SystemHealth() {
 
 function Students() {
   const [rows, setRows] = useState(null), [q, setQ] = useState(''), [sort, setSort] = useState('joined'), [open, setOpen] = useState(null)
-  useEffect(() => { api('/admin/students').then(setRows).catch(e => notify.error(e.message)) }, [])
+  const load = useCallback(() => api('/admin/students').then(setRows).catch(e => notify.error(e.message)), [])
+  useEffect(() => { load() }, [load])
   const shown = useMemo(() => (rows || []).filter(r => r.email.toLowerCase().includes(q.toLowerCase()))
     .sort((a, b) => sort === 'email' ? a.email.localeCompare(b.email) : sort === 'spent' ? b.spent_inr - a.spent_inr : new Date(b[sort]) - new Date(a[sort])), [rows, q, sort])
   return <Section title="Students" lead="Accounts are created when a student verifies their email.">
@@ -450,25 +441,38 @@ function Students() {
       {!rows ? <div className="ac-pad"><Loader label="Loading students"/></div> : <div className="ac-table-wrap"><table className="ac-table">
         <thead><tr><th>Student</th><th>Joined</th><th>Last active</th><th className="num">Predictions</th><th className="num">Paid</th><th className="num">Spent</th></tr></thead>
         <tbody>{shown.map(s => <tr key={s.id} onClick={() => setOpen(s.id)} tabIndex={0} onKeyDown={e => e.key === 'Enter' && setOpen(s.id)}>
-          <td><div className="ac-person"><span className="ac-avatar sm">{s.email[0].toUpperCase()}</span><b>{s.email}</b></div></td>
+          <td><div className="ac-person"><span className="ac-avatar sm">{s.email[0].toUpperCase()}</span><b>{s.email}</b>{s.is_active === false && <StatusPill status="Blocked"/>}</div></td>
           <td>{formatDate(s.joined)}</td><td>{timeAgo(s.last_active)}</td><td className="num">{s.predictions}</td><td className="num">{s.paid_reports}</td><td className="num">{rupees(s.spent_inr)}</td>
         </tr>)}</tbody></table>
         {!shown.length && <div className="ac-empty"><Users size={22}/><b>No students found</b></div>}
       </div>}
     </section>
-    {open && <StudentDrawer id={open} onClose={() => setOpen(null)}/>}
+    {open && <StudentDrawer id={open} onChanged={load} onClose={() => setOpen(null)}/>}
   </Section>
 }
 
-function StudentDrawer({id, onClose}) {
-  const [s, setS] = useState(null)
-  useEffect(() => { api('/admin/students/' + id).then(setS).catch(e => { notify.error(e.message); onClose() }) }, [id, onClose])
-  useEffect(() => { const fn = e => e.key === 'Escape' && onClose(); window.addEventListener('keydown', fn); return () => window.removeEventListener('keydown', fn) }, [onClose])
-  return <div className="ac-drawer-wrap" onMouseDown={e => e.target === e.currentTarget && onClose()}>
-    <aside className="ac-drawer" role="dialog" aria-modal="true" aria-label="Student">
-      <header><div><span className="ac-cat ac-cat-auth"><Users size={12}/>Student</span><h2>{s?.email || 'Loading…'}</h2></div><button className="ac-icon-btn" onClick={onClose} aria-label="Close"><X size={18}/></button></header>
+function StudentDrawer({id, onChanged, onClose}) {
+  const [s, setS] = useState(null), [busy, setBusy] = useState(false), [confirm, setConfirm] = useState(false)
+  useEffect(() => { let on = true; api('/admin/students/' + id).then(r => on && setS(r)).catch(e => { notify.error(e.message); onClose() }); return () => { on = false } }, [id])
+  const setActive = async active => {
+    setBusy(true)
+    try {
+      await api(`/admin/students/${id}/status`, {method: 'PUT', body: {is_active: active}})
+      setS(old => ({...old, is_active: active})); setConfirm(false); onChanged()
+      notify.success(active ? 'Student unblocked' : 'Student blocked and signed out')
+    } catch (e) { notify.error(e.message) } finally { setBusy(false) }
+  }
+  const signOut = async () => {
+    setBusy(true)
+    try { const r = await api(`/admin/students/${id}/sign-out`, {method: 'POST', body: {}}); notify.success(r.signed_out ? `Signed out of ${r.signed_out} device${r.signed_out === 1 ? '' : 's'}` : 'Not signed in anywhere') }
+    catch (e) { notify.error(e.message) } finally { setBusy(false) }
+  }
+  return <Drawer label="Student" title={s?.email || 'Loading…'} badge={s && <StatusPill status={s.is_active ? 'Active' : 'Blocked'}/>} onClose={onClose}>
       {!s ? <div className="ac-pad"><Loader label="Loading student"/></div> : <div className="ac-drawer-body">
-        <dl className="ac-dl"><dt>Joined</dt><dd>{dateTime(s.joined)}</dd><dt>Student ID</dt><dd className="mono">{s.id}</dd></dl>
+        <div className="ac-drawer-acts">
+          {s.is_active ? <Button icon={Ban} onClick={() => setConfirm(true)}>Block student</Button> : <Button icon={Check} loading={busy} onClick={() => setActive(true)}>Unblock student</Button>}
+          {s.is_active && <Button variant="secondary" icon={LogOut} loading={busy} onClick={signOut}>Sign out everywhere</Button>}</div>
+        <Facts mono={['Student ID']} rows={[['Joined', dateTime(s.joined)], ['Student ID', s.id]]}/>
         <h4 className="ac-subhead">Predictions ({s.predictions.length})</h4>
         <ul className="ac-related">{s.predictions.map(p => <li key={p.id}><GraduationCap size={14}/><span>{p.exam} · rank {Number(p.rank).toLocaleString('en-IN')} · {p.category} · R{p.round}{p.location && p.location !== 'Any' ? ' · ' + p.location : ''}</span><StatusPill status={p.status}/></li>)}
           {!s.predictions.length && <li className="ac-muted">None yet</li>}</ul>
@@ -479,39 +483,9 @@ function StudentDrawer({id, onClose}) {
         <ul className="ac-feed tight">{s.activity.map(a => <li key={a.id}><LevelDot level={a.level}/><div><b>{a.message || humanEvent(a.event)}</b><small>{CATEGORY_META[a.category]?.label}</small></div><time>{timeAgo(a.created_at)}</time></li>)}
           {!s.activity.length && <li className="ac-empty-inline">No recorded activity yet.</li>}</ul>
       </div>}
-    </aside>
-  </div>
-}
-
-/* ---------- payments ---------- */
-
-function Payments() {
-  const [rows, setRows] = useState(null), [q, setQ] = useState(''), [status, setStatus] = useState('')
-  useEffect(() => { api('/admin/payments').then(setRows).catch(e => notify.error(e.message)) }, [])
-  const shown = (rows || []).filter(p => (!status || p.status === status) && [p.order_id, p.email, p.exam].join(' ').toLowerCase().includes(q.toLowerCase()))
-  const paid = (rows || []).filter(p => p.status === 'PAID')
-  const statuses = [...new Set((rows || []).map(p => p.status))]
-  return <Section title="Payments" lead="Checkout orders and their verified status.">
-    <div className="ac-kpis three">
-      <div className="ac-kpi"><div className="ac-kpi-top"><span>Collected</span><Wallet size={16}/></div><strong><CountUp value={paid.reduce((t, p) => t + p.amount_inr, 0)} format={v => rupees(Math.round(v))}/></strong><small>{paid.length} paid orders</small></div>
-      <div className="ac-kpi"><div className="ac-kpi-top"><span>Orders</span><CreditCard size={16}/></div><strong><CountUp value={(rows || []).length}/></strong><small>All checkout attempts</small></div>
-      <div className="ac-kpi"><div className="ac-kpi-top"><span>Conversion</span><Gauge size={16}/></div><strong>{rows?.length ? Math.round((paid.length / rows.length) * 100) : 0}%</strong><small>Orders that were paid</small></div>
-    </div>
-    <div className="ac-filters">
-      <div className="ac-search"><Search size={15}/><input value={q} onChange={e => setQ(e.target.value)} placeholder="Search order, email or exam" aria-label="Search payments"/></div>
-      <div className="ac-seg"><button className={!status ? 'on' : ''} onClick={() => setStatus('')}>All</button>{statuses.map(s => <button key={s} className={status === s ? 'on' : ''} onClick={() => setStatus(s)}>{s.toLowerCase()}</button>)}</div>
-    </div>
-    <section className="ac-card ac-card-flush">
-      {!rows ? <div className="ac-pad"><Loader label="Loading payments"/></div> : <div className="ac-table-wrap"><table className="ac-table">
-        <thead><tr><th>Order</th><th>Student</th><th>Report</th><th className="num">Amount</th><th>Status</th><th>When</th></tr></thead>
-        <tbody>{shown.map(p => <tr key={p.order_id}>
-          <td className="mono">{p.order_id}</td><td>{p.email}</td><td>{p.exam ? `${p.exam} · ${Number(p.rank).toLocaleString('en-IN')}` : '—'}</td>
-          <td className="num">{rupees(p.amount_inr)}</td><td><StatusPill status={p.status}/></td><td title={dateTime(p.date)}>{timeAgo(p.date)}</td>
-        </tr>)}</tbody></table>
-        {!shown.length && <div className="ac-empty"><Wallet size={22}/><b>No payments found</b></div>}
-      </div>}
-    </section>
-  </Section>
+      <Modal open={confirm} onClose={() => setConfirm(false)} title="Block student"><div className="ac-modal-form"><h2>Block this student?</h2><p>{s?.email} is signed out at once and can't sign in, buy or open reports until you unblock them. Their reports are kept. If they are also on your team, that access is separate and stays on.</p>
+        <div className="ac-modal-acts"><Button variant="secondary" onClick={() => setConfirm(false)}>Cancel</Button><Button loading={busy} onClick={() => setActive(false)}>Block student</Button></div></div></Modal>
+  </Drawer>
 }
 
 /* ---------- career research ---------- */

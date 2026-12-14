@@ -78,10 +78,10 @@ export default function CareerMarket(){
 
       <div role="img" aria-label={`${skill.mentions} skill mentions`}
        style={{
-        height:8,background:'#e5eee8',borderRadius:6
+        height:8,background:'#ececec',borderRadius:6
        }}>
        <div style={{
-        height:8,background:'#087a4c',borderRadius:6,
+        height:8,background:'#111111',borderRadius:6,
         width:`${100*skill.mentions/Math.max(1,data.skill_sample_size)}%`
        }}/>
       </div>

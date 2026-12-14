@@ -1,6 +1,6 @@
 import uuid
 from decimal import Decimal
-from sqlalchemy import Numeric
+from sqlalchemy import Numeric, Index, text
 from datetime import datetime, timezone
 from sqlalchemy import String, Integer, DateTime, ForeignKey, Float, Boolean, Text, JSON, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -18,10 +18,45 @@ def now():
 class User(Base):
     __tablename__ = 'users'
     id: Mapped[str] = mapped_column(String(40), primary_key=True, default=uid)
-    email: Mapped[str] = mapped_column(String(250), unique=True, index=True)
+    # One person can have a student account and a staff account with the same email; see __table_args__.
+    email: Mapped[str] = mapped_column(String(250), index=True)
     role: Mapped[str] = mapped_column(String(30), default='student')
     password_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    name: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    # A deactivated account is refused on its next request, whatever its role.
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default='1')
+    # Staff controls (see app/core/security.py); None means the defaults for the role.
+    permissions: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    # Raising this signs the account out everywhere.
+    token_version: Mapped[int] = mapped_column(Integer, default=0, server_default='0')
+    created_by: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    last_login: Mapped[dict | None] = mapped_column(JSON, nullable=True)   # at, ip, device, location
+
+    __table_args__ = (
+        Index('uq_users_student_email', 'email', unique=True,
+              postgresql_where=text("role = 'student'"), sqlite_where=text("role = 'student'")),
+        Index('uq_users_staff_email', 'email', unique=True,
+              postgresql_where=text("role <> 'student'"), sqlite_where=text("role <> 'student'")),
+    )
+
+
+class UserSession(Base):
+    """One signed-in device. Only a hash of the cookie is stored (see app/core/sessions.py)."""
+    __tablename__ = 'user_sessions'
+    id: Mapped[str] = mapped_column(String(40), primary_key=True, default=uid)
+    user_id: Mapped[str] = mapped_column(String(40), ForeignKey('users.id'), index=True)
+    kind: Mapped[str] = mapped_column(String(10))       # student | staff
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    ended_reason: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    ip: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    device: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    location: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    user_agent: Mapped[str | None] = mapped_column(String(300), nullable=True)
 
 
 class Prediction(Base):
@@ -52,8 +87,61 @@ class Payment(Base):
     payment_session_id: Mapped[str | None] = mapped_column(String(1500), nullable=True)
     amount_paise: Mapped[int] = mapped_column(Integer)
     payer_phone: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    # PENDING | PAID | REFUNDED (in full) | CLOSED (replaced before it was paid)
     status: Mapped[str] = mapped_column(String(20), default='PENDING')
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    refunded_paise: Mapped[int] = mapped_column(Integer, default=0, server_default='0')
+    method: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    bank_reference: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    gateway: Mapped[dict | None] = mapped_column(JSON, nullable=True)      # Cashfree's payment record
+
+
+class Refund(Base):
+    __tablename__ = 'refunds'
+    id: Mapped[str] = mapped_column(String(40), primary_key=True, default=uid)
+    payment_id: Mapped[str] = mapped_column(String(40), ForeignKey('payments.id'), index=True)
+    refund_id: Mapped[str] = mapped_column(String(60), unique=True)
+    cf_refund_id: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    amount_paise: Mapped[int] = mapped_column(Integer)
+    reason: Mapped[str] = mapped_column(String(300))
+    status: Mapped[str] = mapped_column(String(20), default='PENDING')     # PENDING | SUCCESS | FAILED
+    close_report: Mapped[bool] = mapped_column(Boolean, default=False, server_default='0')
+    initiated_by: Mapped[str] = mapped_column(String(40))
+    message: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    gateway: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
+
+
+class PaymentEvent(Base):
+    """Append-only history of one transaction. Never pruned, unlike activity_logs."""
+    __tablename__ = 'payment_events'
+    id: Mapped[str] = mapped_column(String(40), primary_key=True, default=uid)
+    payment_id: Mapped[str] = mapped_column(String(40), ForeignKey('payments.id'), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    event: Mapped[str] = mapped_column(String(60))
+    source: Mapped[str] = mapped_column(String(20))                        # student | cashfree | staff | system
+    status: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    amount_paise: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    message: Mapped[str] = mapped_column(String(300), default='')
+    actor_id: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    actor_email: Mapped[str | None] = mapped_column(String(254), nullable=True)
+    ip: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    device: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    location: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    user_agent: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    request_id: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    data: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+
+
+class AppSetting(Base):
+    """Values staff change at runtime, e.g. the report price."""
+    __tablename__ = 'app_settings'
+    key: Mapped[str] = mapped_column(String(60), primary_key=True)
+    value: Mapped[dict] = mapped_column(JSON)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
+    updated_by: Mapped[str | None] = mapped_column(String(40), nullable=True)
 
 
 class Cutoff(Base):
@@ -425,3 +513,5 @@ class ActivityLog(Base):
     request_id: Mapped[str | None] = mapped_column(String(40), nullable=True, index=True)
     resource: Mapped[str | None] = mapped_column(String(150), nullable=True)
     details: Mapped[dict] = mapped_column(JSON, default=dict)
+    device: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    location: Mapped[str | None] = mapped_column(String(160), nullable=True)

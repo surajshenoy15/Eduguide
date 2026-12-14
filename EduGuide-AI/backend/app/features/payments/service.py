@@ -3,13 +3,15 @@
 
 import logging
 
+from app.core.ranks import formatted_rank
 from app.core.activity import log_event
 from fastapi import HTTPException
 from sqlalchemy import select
 
-from app.core.models import Payment, Prediction
+from app.core.models import Payment, Prediction, now
 
 from app.features.predictions.service import generate_result
+from app.features.predictions.student_intelligence import enabled as student_predictions_enabled
 
 from app.core.production_release import (
     production_release_blocked
@@ -20,6 +22,8 @@ from app.core.config import get_settings
 settings = get_settings()
 
 logger = logging.getLogger(__name__)
+
+from .trail import record
 
 REPORT_PENDING = "paid_pending_report"
 
@@ -110,18 +114,16 @@ def retry_paid_report(db, prediction_id):
             or (
                 result.get("preview_only") is True
                 and not (
-                    settings.payment_simulated
+                    settings.test_payments
                     and result.get("version") == "unified-student-demo-v2"
                     and result.get("simulated_checkout_only") is True
                     and result.get("production_approved") is False
                     and result.get("payment_allowed") is False
-                    and verified_payment.cf_payment_id == "DEMO_PAYMENT"
                     and (
-                        settings.real_staging
-                        or __import__("os").getenv(
-                            "EDUGUIDE_ENABLE_UNIFIED_STUDENT_DEMO"
-                        ) == "1"
+                        verified_payment.cf_payment_id == "DEMO_PAYMENT"
+                        or not settings.payment_simulated  # paid through the Cashfree sandbox
                     )
+                    and student_predictions_enabled()
                 )
             )
             or (
@@ -139,7 +141,7 @@ def retry_paid_report(db, prediction_id):
 
         db.commit()
 
-        log_event("report", "report_generated", f"Report ready for {prediction.exam} rank {prediction.rank}",
+        log_event("report", "report_generated", f"Report ready for {prediction.exam} rank {formatted_rank(prediction.rank)}",
                   actor_id=prediction.user_id, resource=prediction.id,
                   details={"recommendations": len((prediction.result or {}).get("recommendations") or [])})
         _notify_report_ready(db, prediction)
@@ -214,9 +216,19 @@ def finalize_paid(
     # exact stored order amount before calling us.
     # Never compare an old order to today's price.
 
+    # A late or repeated success notice must not bring a refunded payment back.
+    if payment.status == "REFUNDED":
+        db.rollback()
+        return prediction.status
+
     if payment.status != "PAID":
 
         payment.status = "PAID"
+        payment.paid_at = now()
+
+        record(db, payment, "payment_succeeded", source="system" if external_payment_id == "DEMO_PAYMENT" else "cashfree",
+               status="PAID", message="Test payment confirmed" if external_payment_id == "DEMO_PAYMENT"
+               else "Payment confirmed by Cashfree", data={"provider_payment_id": external_payment_id})
 
         log_event("payment", "payment_confirmed",
                   f"Payment {payment.order_id} confirmed (Rs {payment.amount_paise/100:g})",

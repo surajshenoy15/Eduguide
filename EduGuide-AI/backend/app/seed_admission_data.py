@@ -7,6 +7,10 @@ SQLite (local dev) and PostgreSQL / Supabase (production):
     python -m app.seed_admission_data            # uses DATABASE_URL
     python -m app.seed_admission_data --replace  # reload from scratch
 
+With Docker (the data folder is not part of the image, so mount it):
+
+    docker compose run --rm --no-deps -v ./data:/data:ro api python -m app.seed_admission_data
+
 Input files are checked against the published SHA-256 checksums and record
 counts before anything is written, and the whole import runs in a single
 transaction, so a failed run leaves the database unchanged.
@@ -21,7 +25,7 @@ from collections import Counter
 from decimal import Decimal
 from pathlib import Path
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, text
 
 from app.core.database import Base, engine
 from app.core.models import CandidateAdmissionRecord, CandidateAdmissionSource
@@ -96,8 +100,35 @@ def _rows(datasets, registry, references, counts: Counter):
                 "category": ref["category"],
                 "closing_rank": rank,
                 "csv_record_number": ref["csv_record_number"],
-                "payload": {"identity": identity, "reference": ref},
+                "payload": _payload(identity, ref),
             }
+
+
+def _payload(identity, ref):
+    """Only the fields the app reads; everything else is already a column or on the source row.
+
+    Storing the full source documents would take ~300 MB, most of Supabase's free 500 MB.
+    """
+    return {
+        "identity": {key: identity.get(key) for key in ("college_code", "college", "branch", "source_branch_code")},
+        "reference": {key: ref[key] for key in ("scope", "source_page", "table_index") if ref.get(key) is not None},
+    }
+
+
+def _copy_postgres(conn, rows, say, counts):
+    """COPY is many times faster than INSERT over a network connection."""
+    from psycopg.types.json import Json
+
+    conn.execute(text("SET LOCAL statement_timeout = 0"))  # Supabase cancels statements after 2 minutes
+    with conn.connection.driver_connection.cursor() as cursor:
+        with cursor.copy("COPY candidate_admission_records (slot, programme_id, category, closing_rank, "
+                         "csv_record_number, payload) FROM STDIN") as copy:
+            for row in rows:
+                copy.write_row((row["slot"], row["programme_id"], row["category"], row["closing_rank"],
+                                row["csv_record_number"], Json(row["payload"])))
+                total = sum(counts.values())
+                if total % 50000 == 0:
+                    say(f"  sent {total:,} records")
 
 
 def seed(identity_dir=IDENTITY_DIR, manifest_path=MANIFEST, replace=False, quiet=False) -> int:
@@ -136,8 +167,13 @@ def seed(identity_dir=IDENTITY_DIR, manifest_path=MANIFEST, replace=False, quiet
             "manifest_data": meta,
         } for slot, meta in datasets.items()])
 
+        rows = _rows(datasets, registry, references, counts)
+        if engine.dialect.name == "postgresql":
+            _copy_postgres(conn, rows, say, counts)
+            rows = ()
+
         batch = []
-        for row in _rows(datasets, registry, references, counts):
+        for row in rows:
             batch.append(row)
             if len(batch) == BATCH:
                 conn.execute(records.insert(), batch)

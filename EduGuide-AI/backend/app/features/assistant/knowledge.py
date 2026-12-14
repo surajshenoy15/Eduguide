@@ -8,8 +8,8 @@ import re
 
 PLATFORM_FACTS = """\
 EduGuide AI helps Indian engineering aspirants with KCET and COMEDK admission guidance and free career exploration.
-- College Intelligence: enter exam (KCET or COMEDK), exact rank, category and preferred branches. Exploring is free and needs no login. A personalised historical-cutoff report costs Rs 49; email OTP sign-in happens only at checkout, then payment through Cashfree.
-- Reports: show Safer / Target / Reach historical fits against past closing ranks, can be downloaded as PDF, and can be reopened free from "My predictions". Each new prediction request is a new Rs 49 report.
+- College Intelligence: enter exam (KCET or COMEDK), exact rank, category and preferred branches. Exploring is free and needs no login. A personalised historical-cutoff report costs {price}; email OTP sign-in happens only at checkout, then payment through Cashfree.
+- Reports: show Safer / Target / Reach historical fits against past closing ranks, can be downloaded as PDF, and can be reopened free from "My reports". Each new prediction request is a new {price} report.
 - Report assistant: paid reports have a chat page that explains the report using only that report's sourced data.
 - Career Intelligence (free): branch discovery, career roadmaps, technology research, industry/hiring signals, jobs, internships and tech news.
 - Guide page (/guide) explains how to use the site; legal pages cover terms, privacy and the admission disclaimer.
@@ -19,13 +19,13 @@ EduGuide AI helps Indian engineering aspirants with KCET and COMEDK admission gu
 _KB = [
     (("price", "cost", "fee", "pay", "rs", "rupee", "50", "charge", "paid", "free"),
      "**Pricing:** exploring EduGuide is free and needs no login. A personalised "
-     "College Intelligence report costs **₹49** per prediction request. Reopening a "
-     "report you already bought from **My predictions** is free. Career Intelligence "
+     "College Intelligence report costs **{price}** per prediction request. Reopening a "
+     "report you already bought from **My reports** is free. Career Intelligence "
      "is completely free."),
     (("predict", "prediction", "start", "begin", "college", "which college", "get", "rank", "how do i", "use"),
-     "**Getting a college prediction:**\n1. Open **College Intelligence → Start my prediction**.\n"
+     "**Getting a college prediction:**\n1. Open **Find my colleges**.\n"
      "2. Choose KCET or COMEDK and enter your exact rank.\n3. Pick your category and preferred branches.\n"
-     "4. Review, then verify your email with a one-time code and pay ₹49.\n"
+     "4. Review, then verify your email with a one-time code and pay {price}.\n"
      "5. Your report lists Safer, Target and Reach options you can compare and download as PDF."),
     (("safer", "target", "reach", "fit", "safe", "chance", "probability", "guarantee"),
      "**Safer / Target / Reach** compare your rank with past closing ranks:\n"
@@ -36,11 +36,11 @@ _KB = [
      "**Sign-in:** there are no passwords. You only verify your email with a 6-digit one-time code "
      "when you check out a report, and your account is created automatically."),
     (("report", "pdf", "download", "my predictions", "reopen", "history"),
-     "**Your reports** live under **My predictions**. Open any paid report to compare options, "
+     "**Your reports** live under **My reports**. Open any paid report to compare options, "
      "chat with the report assistant, or download the PDF — reopening is always free."),
     (("refund", "failed", "payment failed", "deducted", "cashfree", "transaction"),
      "**Payments** are processed securely by Cashfree. If money was deducted but your report did not "
-     "unlock, wait a few minutes and reopen **My predictions** — the backend verifies the payment. "
+     "unlock, wait a few minutes and reopen **My reports** — the backend verifies the payment. "
      "If it still doesn't show, contact support with your order details."),
     (("career", "job", "internship", "salary", "future", "roadmap", "skills", "news", "industry"),
      "**Career Intelligence** (free) helps you explore engineering branches, career roadmaps, "
@@ -82,7 +82,18 @@ def _tokens(text: str) -> set[str]:
     return {t for t in re.findall(r"[a-z0-9]+", text.lower()) if t not in _STOP}
 
 
+def platform_facts() -> str:
+    """PLATFORM_FACTS with today's price."""
+    from app.core.pricing import current_price_label
+    return PLATFORM_FACTS.replace("{price}", current_price_label())
+
+
 def instant_answer(question: str) -> str:
+    from app.core.pricing import current_price_label
+    return _instant_answer(question).replace("{price}", current_price_label())
+
+
+def _instant_answer(question: str) -> str:
     q = question.lower()
     words = _tokens(question)
     best, best_score = None, 0.0

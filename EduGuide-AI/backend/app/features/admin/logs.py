@@ -6,14 +6,15 @@ from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
-from sqlalchemy import func, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.activity import CATEGORIES, LEVELS, flush
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.models import ActivityLog, AuditLog, Payment, Prediction, User
-from app.core.security import admin_user, super_admin
+from app.core.pricing import price_inr
+from app.core.security import admin_user
 
 router = APIRouter(tags=['Admin console'])
 
@@ -40,6 +41,7 @@ def _activity_out(row: ActivityLog):
             'actor_email': row.actor_email, 'actor_role': row.actor_role, 'ip': row.ip,
             'user_agent': row.user_agent, 'method': row.method, 'path': row.path,
             'status_code': row.status_code, 'duration_ms': row.duration_ms, 'request_id': row.request_id,
+            'device': row.device, 'location': row.location,
             'resource': row.resource, 'details': row.details or {}}
 
 
@@ -49,6 +51,7 @@ def _audit_out(row: AuditLog, emails: dict):
             'category': 'admin', 'event': row.action, 'message': f'{row.action.replace("_", " ")} · {row.resource}',
             'actor_id': row.actor_id, 'actor_email': email, 'actor_role': 'admin', 'ip': None, 'user_agent': None,
             'method': None, 'path': None, 'status_code': None, 'duration_ms': None, 'request_id': None,
+            'device': (row.details or {}).get('device'), 'location': (row.details or {}).get('location'),
             'resource': row.resource, 'details': row.details or {}}
 
 
@@ -75,14 +78,21 @@ def _activity_query(category, level, q, actor, since, status, events_only=False)
         query = query.where(or_(ActivityLog.event.ilike(like), ActivityLog.message.ilike(like),
                                 ActivityLog.path.ilike(like), ActivityLog.actor_email.ilike(like),
                                 ActivityLog.resource.ilike(like), ActivityLog.request_id == q,
-                                ActivityLog.ip == q))
+                                ActivityLog.ip == q, ActivityLog.device.ilike(like),
+                                ActivityLog.location.ilike(like)))
     return query
+
+
+# These are also written to the activity log, with device and location, so the permanent audit copy
+# (kept after activity logs expire) is not listed a second time.
+_AUDIT_ONLY = and_(AuditLog.action.not_like('staff%'), AuditLog.resource != 'auth', AuditLog.action.not_in(
+    ('student_activated', 'student_deactivated', 'student_signed_out', 'price_changed', 'payments_exported', 'refund_requested')))
 
 
 def _audit_query(category, level, q, actor, since, status):
     if (category and category != 'admin') or (level and level != 'info') or status:
         return None
-    query = select(AuditLog)
+    query = select(AuditLog).where(_AUDIT_ONLY)
     if since:
         query = query.where(AuditLog.created_at >= since)
     if actor:
@@ -96,7 +106,7 @@ def _audit_query(category, level, q, actor, since, status):
 def list_logs(category: str | None = None, level: str | None = None, q: str | None = None,
               actor: str | None = None, window: str | None = '24h', status: str | None = None,
               events_only: bool = False, page: int = Query(1, ge=1), page_size: int = Query(50, ge=1, le=200),
-              db: Session = Depends(get_db), admin: User = Depends(super_admin)):
+              db: Session = Depends(get_db), admin: User = Depends(admin_user)):
     flush(1.5)
     if category and category not in CATEGORIES:
         raise HTTPException(422, 'Unknown category')
@@ -126,7 +136,7 @@ def list_logs(category: str | None = None, level: str | None = None, q: str | No
 
 
 @router.get('/logs/summary')
-def logs_summary(window: str = '24h', db: Session = Depends(get_db), admin: User = Depends(super_admin)):
+def logs_summary(window: str = '24h', db: Session = Depends(get_db), admin: User = Depends(admin_user)):
     flush(1.5)
     since = _since(window) or (datetime.now(timezone.utc) - timedelta(days=3650))
     base = select(ActivityLog).where(ActivityLog.created_at >= since)
@@ -136,7 +146,7 @@ def logs_summary(window: str = '24h', db: Session = Depends(get_db), admin: User
     by_level = dict(db.execute(select(ActivityLog.level, func.count())
                                .where(ActivityLog.created_at >= since).group_by(ActivityLog.level)).all())
     by_category['admin'] = by_category.get('admin', 0) + (db.scalar(
-        select(func.count(AuditLog.id)).where(AuditLog.created_at >= since)) or 0)
+        select(func.count(AuditLog.id)).where(AuditLog.created_at >= since, _AUDIT_ONLY)) or 0)
 
     http = db.execute(select(ActivityLog.created_at, ActivityLog.level, ActivityLog.duration_ms, ActivityLog.path,
                              ActivityLog.status_code, ActivityLog.ip, ActivityLog.actor_id)
@@ -190,12 +200,12 @@ def logs_summary(window: str = '24h', db: Session = Depends(get_db), admin: User
 @router.get('/logs/export')
 def export_logs(category: str | None = None, level: str | None = None, q: str | None = None,
                 actor: str | None = None, window: str | None = '24h', status: str | None = None,
-                db: Session = Depends(get_db), admin: User = Depends(super_admin)):
+                db: Session = Depends(get_db), admin: User = Depends(admin_user)):
     flush(1.5)
     rows = db.scalars(_activity_query(category, level, (q or '').strip() or None, (actor or '').strip() or None,
                                       _since(window), status)
                       .order_by(ActivityLog.created_at.desc()).limit(20000)).all()
-    columns = ['created_at', 'level', 'category', 'event', 'message', 'actor_email', 'actor_role', 'ip', 'method',
+    columns = ['created_at', 'level', 'category', 'event', 'message', 'actor_email', 'actor_role', 'ip', 'location', 'device', 'method',
                'path', 'status_code', 'duration_ms', 'request_id', 'resource', 'user_agent', 'details']
 
     def generate():
@@ -218,7 +228,7 @@ def export_logs(category: str | None = None, level: str | None = None, q: str | 
 
 
 @router.get('/logs/{log_id}')
-def log_detail(log_id: str, db: Session = Depends(get_db), admin: User = Depends(super_admin)):
+def log_detail(log_id: str, db: Session = Depends(get_db), admin: User = Depends(admin_user)):
     if log_id.startswith('audit-'):
         row = db.get(AuditLog, log_id[6:])
         if not row:
@@ -259,7 +269,7 @@ def system_health(db: Session = Depends(get_db), admin: User = Depends(admin_use
         'email': {'mode': 'simulated' if settings.email_simulated else 'brevo',
                   'sender': settings.brevo_sender_email, 'last_activity': _iso(last_email)},
         'payments': {'mode': 'simulated' if settings.payment_simulated else f'cashfree-{settings.cashfree_environment}',
-                     'price_inr': settings.prediction_price_paise / 100},
+                     'price_inr': price_inr(db)},
         'storage': {'r2_configured': bool(settings.r2_endpoint and settings.r2_bucket)},
         'assistant': {'provider': provider()},
         'career': {**career, 'live': settings.career_live},
@@ -280,7 +290,7 @@ def student_detail(user_id: str, db: Session = Depends(get_db), admin: User = De
     activity = db.scalars(select(ActivityLog).where(ActivityLog.actor_id == user.id, ActivityLog.category != 'http')
                           .order_by(ActivityLog.created_at.desc()).limit(40)).all()
     return {
-        'id': user.id, 'email': user.email, 'joined': _iso(user.created_at),
+        'id': user.id, 'email': user.email, 'joined': _iso(user.created_at), 'is_active': user.is_active,
         'predictions': [{'id': p.id, 'exam': p.exam, 'rank': str(p.rank), 'category': p.category,
                          'round': p.round_no, 'location': p.location, 'status': p.status,
                          'created_at': _iso(p.created_at)} for p in predictions],

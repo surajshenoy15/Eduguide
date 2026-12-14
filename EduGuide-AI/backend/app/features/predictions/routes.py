@@ -1,3 +1,5 @@
+import time
+
 from fastapi import APIRouter, Depends, HTTPException
 from app.core.activity import log_event
 from decimal import Decimal
@@ -9,8 +11,8 @@ from typing import Literal
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from app.core.database import get_db
-from app.core.config import get_settings
-from app.core.models import User, Prediction
+from app.core.pricing import price_inr
+from app.core.models import Payment, Prediction, User
 from app.core.security import current_user
 from .shortlist import (
     MAX_SAVED, comparison_response, programme_catalogue, saved_ids,
@@ -70,6 +72,8 @@ class SimpleAdmissionInput(BaseModel):
     rank: Decimal
     category: str = Field(min_length=1, max_length=30)
     branch: str = Field(min_length=1, max_length=300)
+    # Optional second choice; the report covers both.
+    second_branch: str | None = Field(default=None, min_length=1, max_length=300)
     round_no: Literal[1, 2, 3]
     # Optional: "Any" or comma-separated cities, e.g. "Bengaluru, Mysuru".
     location: str = Field(default="Any", max_length=120)
@@ -118,6 +122,25 @@ def simple_locations():
     return {"locations": list(PREFERRED_CITY_OPTIONS)}
 
 
+def warm_up_options():
+    """Load the lists most students need, so the first visitor doesn't wait for the database."""
+    from app.core.database import SessionLocal
+    from .student_intelligence import enabled
+    if not enabled():
+        return
+    with SessionLocal() as db:
+        for exam in ("KCET", "COMEDK"):
+            for category, round_no in ((None, 1), ("GM", 1), ("GM", 2), ("GM", 3)):
+                try:
+                    simple_options(exam, category, round_no, db)
+                except Exception:
+                    return      # no data yet; the first visitor loads it instead
+
+
+_OPTIONS_TTL = 3600  # seconds; cutoffs change only when staff publish new ones
+_options_cache: dict[tuple, tuple[float, dict]] = {}
+
+
 @router.get("/simple/options")
 def simple_options(
     exam: Literal["KCET", "COMEDK"],
@@ -139,6 +162,12 @@ def simple_options(
 
         if round_no not in (1, 2, 3):
             raise ValueError("Select Round 1, 2 or 3")
+
+        # Same for every visitor and costs 1-3 s over a remote database, so share it briefly.
+        cache_key = (exam, category, round_no)
+        cached = _options_cache.get(cache_key)
+        if cached and cached[0] > time.monotonic():
+            return cached[1]
 
         historical = historical_category_codes(db, exam)
 
@@ -168,7 +197,7 @@ def simple_options(
                 )
             ]
 
-        return {
+        result = {
             "exam": exam,
             "categories": categories,
             "historical_categories": historical,
@@ -182,6 +211,12 @@ def simple_options(
             "automatic_evidence_selection": True,
             "experimental": True
         }
+
+        # Never remember an empty list: data may be loaded a moment later.
+        if branches if category else categories:
+            _options_cache[cache_key] = (time.monotonic() + _OPTIONS_TTL, result)
+
+        return result
 
     except ValueError as exc:
         raise HTTPException(422, str(exc))
@@ -211,6 +246,10 @@ def simple_coverage(
         selection.result.get("admission_scope_policy")
         == "HISTORICAL_CATEGORY_ONLY"
     )
+
+    # How the server is configured is nobody else's business.
+    for key in ("is_demo", "runtime_mode", "production_approved", "payment_allowed", "simulated_checkout_only"):
+        coverage.pop(key, None)
 
     return coverage
 
@@ -257,16 +296,12 @@ def simple_draft(
     log_event('prediction', 'prediction_created',
               f'{p.exam} rank {int(p.rank):,} · {p.category} · Round {p.round_no}', user=user, resource=p.id,
               details={'exam': p.exam, 'rank': str(p.rank), 'category': p.category, 'round': p.round_no,
-                       'branch': body.branch, 'location': p.location})
-
-    from app.core.config import get_settings
+                       'branch': body.branch, 'second_branch': body.second_branch, 'location': p.location})
 
     return {
         "id": p.id,
         "status": p.status,
-        "price_inr": (
-            get_settings().prediction_price_paise / 100
-        )
+        "price_inr": price_inr(db)
     }
 
 
@@ -292,7 +327,7 @@ def draft(body: DraftInput, db: Session = Depends(get_db), user: User = Depends(
     db.add(p)
     db.commit()
     db.refresh(p)
-    return {'id': p.id, 'status': p.status, 'price_inr': get_settings().prediction_price_paise // 100}
+    return {'id': p.id, 'status': p.status, 'price_inr': price_inr(db)}
 
 
 @router.get('')
@@ -316,9 +351,13 @@ def paid_owned_report(prediction_id: str, user: User, db: Session, *, lock=False
     if p.status == 'paid_pending_report':
         raise HTTPException(
             409,
-            'Payment received. Report pending. Retry from My Predictions.'
+            'Payment received. Report pending. Retry from My reports.'
         )
-    if p.status != 'paid':
+    if p.status == 'refunded':
+        raise HTTPException(410, 'This report was refunded, so it is closed. You can start a new one any time.')
+    if p.status != 'paid' or not db.scalar(select(Payment.id).where(
+            Payment.prediction_id == p.id, Payment.user_id == user.id, Payment.status.in_(('PAID', 'REFUNDED'))).limit(1)):
+        # The report's own status is never enough: there must be a confirmed payment by this student.
         raise HTTPException(402, 'Payment required to access this report')
     return p
 

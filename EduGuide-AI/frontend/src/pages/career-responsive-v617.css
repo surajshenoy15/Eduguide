@@ -6,7 +6,7 @@
 
 body:has(main[data-eg-career-ui="v615"]),
 body:has(main .eg-career-v608) {
-    background: #f5f8f6;
+    background: #f7f7f7;
 }
 
 #root:has(main[data-eg-career-ui="v615"]),
@@ -25,9 +25,9 @@ main:has(.eg-career-v608) {
     --eg-layout-v617: 1;
     --career-content-width: 1240px;
     --career-gap: 16px;
-    --career-green: #087c54;
-    --career-border: #dce5df;
-    --career-muted: #607268;
+    --career-green: #111111;
+    --career-border: #e3e3e3;
+    --career-muted: #6e6e6e;
 
     display: block !important;
     box-sizing: border-box !important;
@@ -235,7 +235,7 @@ main:has(.eg-career-v608) {
     border-radius: 16px !important;
 
     box-shadow: 0 3px 15px
-        rgba(18, 60, 39, .025) !important;
+        rgba(17,17,17,.025) !important;
 }
 
 /* Remove additional width limitations from
@@ -650,7 +650,7 @@ main:has(.eg-career-v608) {
     main:has(.eg-career-v608))
 :is(button, a, input, select):focus-visible {
 
-    outline: 3px solid #a5d5bc !important;
+    outline: 3px solid #cacaca !important;
     outline-offset: 2px !important;
 }
 
@@ -914,7 +914,7 @@ main:is([data-eg-career-ui="v615"], :has(.eg-career-v608))
     gap: 9px !important;
 
     background: #ffffff !important;
-    border: 1px solid #dce5df !important;
+    border: 1px solid #e3e3e3 !important;
     border-radius: 9px !important;
 
     box-shadow: none !important;
@@ -961,7 +961,7 @@ main:is([data-eg-career-ui="v615"], :has(.eg-career-v608))
     flex: 0 0 17px !important;
 
     margin: 0 !important;
-    color: #64776c !important;
+    color: #727272 !important;
     pointer-events: none;
 }
 
@@ -978,7 +978,7 @@ main:is([data-eg-career-ui="v615"], :has(.eg-career-v608))
     margin: 0 !important;
     padding: 0 12px !important;
 
-    border: 1px solid #dce5df !important;
+    border: 1px solid #e3e3e3 !important;
     border-radius: 9px !important;
 
     font-size: 14px !important;
@@ -990,10 +990,10 @@ main:is([data-eg-career-ui="v615"], :has(.eg-career-v608))
 .career-hub-filters
 :is(div, span, label):has(> svg):has(> input):focus-within {
 
-    border-color: #087c54 !important;
+    border-color: #111111 !important;
 
     box-shadow: 0 0 0 3px
-        rgba(8, 124, 84, .10) !important;
+        rgba(17,17,17,.10) !important;
 }
 
 /* Mobile-friendly control sizes */

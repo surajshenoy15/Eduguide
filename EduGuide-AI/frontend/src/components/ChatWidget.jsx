@@ -1,15 +1,16 @@
 import React, {useEffect, useRef, useState} from 'react'
 import {useLocation} from 'react-router-dom'
 import {MessageCircle, X, Send, GraduationCap, RotateCcw, Minus} from 'lucide-react'
+import {assistantContext} from '../lib/assistant'
 import './chat-widget.css'
 
 const STORAGE_KEY = 'eduguide-assistant-v1'
 const TIMEOUT_MS = 30000
-const GREETING = {role: 'assistant', content: "Hi! I'm the **EduGuide assistant** 👋\nAsk me anything about KCET/COMEDK admissions, choosing a branch, careers, or using EduGuide."}
+const GREETING = {role: 'assistant', content: "Hi! I'm the **EduGuide assistant**.\nAsk me anything about KCET/COMEDK admissions, choosing a branch, careers, or using EduGuide."}
 const SUGGESTIONS = [
-  'How do I get my college prediction?',
+  'How do I find my colleges?',
   'What do Safer, Target and Reach mean?',
-  'CSE or ECE — which should I choose?',
+  'Should I choose CSE or ECE?',
   'How does KCET counselling work?',
 ]
 
@@ -78,10 +79,19 @@ export default function ChatWidget() {
   }, [open])
   useEffect(() => () => abortRef.current?.abort(), [])
 
+  // Any page can open the assistant, with or without a question (see lib/assistant.js).
+  const askRef = useRef(null)
+  useEffect(() => {
+    const onAsk = e => { setOpen(true); if (e.detail?.question) askRef.current?.(e.detail.question, e.detail.compare) }
+    window.addEventListener('eduguide:ask', onAsk)
+    return () => window.removeEventListener('eduguide:ask', onAsk)
+  }, [])
+  askRef.current = ask
+
   // Staff pages and the dedicated report chat have their own tools.
   if (pathname.startsWith('/admin') || pathname.endsWith('/chat')) return null
 
-  async function ask(question) {
+  async function ask(question, compare = null) {
     const q = question.trim()
     if (!q || busy) return
     setInput('')
@@ -94,11 +104,12 @@ export default function ChatWidget() {
     const update = (content, extra = {}) => setMessages(m => [...m.slice(0, -1), {role: 'assistant', content, ...extra}])
     let text = ''
     try {
-      const payload = history.filter(m => m !== GREETING && m.content && !m.error).map(({role, content}) => ({role, content})).slice(-40)
+      const payload = history.filter(m => m !== GREETING && m.content && !m.error).map(({role, content}) => ({role, content})).slice(-38)
+      const about = assistantContext()
       const res = await fetch('/api/v1/assistant/chat', {
         method: 'POST', credentials: 'include', signal: controller.signal,
         headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({messages: payload}),
+        body: JSON.stringify({messages: about ? [{role: 'user', content: about}, ...payload] : payload, ...(compare ? {compare} : {})}),
       })
       if (!res.ok) {
         let detail = ''
@@ -165,7 +176,7 @@ export default function ChatWidget() {
           onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ask(input) } }}/>
         <button type="submit" className="egc-send" disabled={busy || !input.trim()} aria-label="Send"><Send size={17}/></button>
       </form>
-      <p className="egc-foot">AI guidance only — verify admission details with KEA / COMEDK.</p>
+      <p className="egc-foot">Check admission details with KEA or COMEDK.</p>
     </section>}
 
     <button className="egc-launcher" onClick={() => setOpen(o => !o)}

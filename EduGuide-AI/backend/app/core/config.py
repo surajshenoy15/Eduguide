@@ -1,3 +1,4 @@
+import ipaddress
 import os
 from functools import lru_cache
 from pathlib import Path
@@ -18,6 +19,9 @@ class Settings(BaseSettings):
     app_name: str = 'EduGuide AI'
 
     admission_mode: str = 'legacy'
+    # College Intelligence (category/branch lists, predictions) in demo mode. Production stays
+    # closed until an approved admission release exists, whatever this is set to.
+    student_predictions_enabled: bool = True
     career_intelligence_mode: str = 'legacy'
     ai_mode: str = 'local'
     payment_mode: str = 'legacy'
@@ -28,6 +32,11 @@ class Settings(BaseSettings):
     secret_key: str = 'CHANGE_ME_BEFORE_PRODUCTION_32_RANDOM_CHARACTERS'
     frontend_url: str = 'http://localhost:5173'
     cookie_secure: bool = False
+    # The console signs staff out after this long without activity, and always after this many hours.
+    staff_idle_minutes: int = 60
+    staff_session_hours: int = 12
+    # Interactive API docs at /docs. Off, so the list of endpoints is not published.
+    api_docs: bool = False
     otp_pepper: str = 'CHANGE_ME_OTP_PEPPER_BEFORE_PRODUCTION'
     demo_otp_code: str = '123456'
     admin_email: str = 'admin@eduguide.example.com'
@@ -42,11 +51,15 @@ class Settings(BaseSettings):
     cashfree_environment: str = 'sandbox'
     cashfree_api_version: str = '2025-01-01'
     public_api_url: str = 'http://localhost:8000'
+    # Peers whose X-Real-IP / X-Forwarded-For we believe (the bundled nginx). Anyone else could fake it.
+    trusted_proxy_ips: str = '127.0.0.1,::1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16'
+    # City lookup for IP addresses in the audit log: staff (sign-ins, payments, staff actions) | all | off.
+    geoip_lookup: str = 'staff'
     r2_endpoint: str = ''
     r2_access_key_id: str = ''
     r2_secret_access_key: str = ''
     r2_bucket: str = ''
-    prediction_price_paise: int = 4900
+    prediction_price_paise: int = 4900  # starting price; staff change it in the admin console
     ollama_url: str = ''
     qwen_model: str = 'qwen3.5:4b'
     anthropic_api_key: str = ''
@@ -59,6 +72,23 @@ class Settings(BaseSettings):
     adzuna_app_key: str = ''
     career_inline_refresh: bool = True
     career_refresh_hours: int = 6
+
+    @property
+    def secure_cookies(self):
+        return self.cookie_secure or self.frontend_url.startswith('https:')
+
+    @property
+    def local_site(self):
+        """The site runs on this computer or local network. Test sign-in codes and simulated checkout
+        work only here, so a demo put on the internet by mistake can't hand out free reports."""
+        host = (urlparse(self.frontend_url).hostname or '').lower()
+        if host == 'localhost' or host.endswith(('.localhost', '.test')):
+            return True
+        try:
+            address = ipaddress.ip_address(host)
+        except ValueError:
+            return False
+        return address.is_loopback or address.is_private
 
     @property
     def demo(self):
@@ -96,6 +126,20 @@ class Settings(BaseSettings):
 
     @property
     def payment_simulated(self):
+        """True when checkout never reaches Cashfree.
+
+        Demo mode uses Cashfree's free sandbox once its keys are set, so checkout and refunds can be
+        tried end to end. Demo never takes real money, even if production keys are configured.
+        """
+        if self.real_staging:
+            return True
+        if not self.demo:
+            return False
+        return not (self.cashfree_client_id and self.cashfree_client_secret and self.cashfree_environment == 'sandbox')
+
+    @property
+    def test_payments(self):
+        """No real money moves: simulated checkout or the Cashfree sandbox."""
         return self.demo or self.real_staging
 
     @property

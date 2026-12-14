@@ -87,6 +87,6 @@ def test_logs_require_super_admin(client):
     saved = dict(client.cookies)
     client.cookies.clear()
     try:
-        assert client.get('/api/v1/admin/logs').status_code == 401
+        assert client.get('/api/v1/admin/logs').status_code == 404
     finally:
         client.cookies.update(saved)

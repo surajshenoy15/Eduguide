@@ -1,0 +1,6 @@
+# Evidence files are verified by SHA-256 at runtime, so their bytes must never change on checkout.
+# (Git for Windows otherwise rewrites line endings and report generation fails.)
+*.json   text eol=lf
+*.sha256 text eol=lf
+*.sh     text eol=lf
+*.gz     binary

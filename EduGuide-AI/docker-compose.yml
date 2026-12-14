@@ -38,7 +38,7 @@ services:
   api:
     build: ./backend
     env_file: .env
-    command: ["sh", "-c", "python -m app.bootstrap_admin && uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers"]
+    command: ["sh", "-c", "python -m app.bootstrap_admin && uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers --no-server-header"]
     depends_on:
       migrate:
         condition: service_completed_successfully

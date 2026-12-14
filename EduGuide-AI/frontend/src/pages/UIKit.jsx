@@ -1,13 +1,13 @@
 import React, {useState} from 'react'
 import {ArrowRight, Check, Download, Info, Search} from 'lucide-react'
-import {Header, Button, Field, Modal, notify, Skeleton, Stepper} from '../components/UI'
+import {Header, Button, Field, Modal, notify, Skeleton} from '../components/UI'
 import {BrandLoader, CountUp} from '../components/Motion'
 
 const PALETTES = [
-  ['Pine', 'Primary actions, brand, success', [['50', '#ecf5f1'], ['100', '#d3e8de'], ['300', '#73b296'], ['500', '#1f7a5a'], ['600', '#146448'], ['700', '#0f4f3a'], ['900', '#072a1f']]],
-  ['Saffron', 'Accent, highlights, "reach" options', [['50', '#fdf5e7'], ['100', '#fae6c2'], ['300', '#f2b85c'], ['500', '#e08e1b'], ['700', '#9f5f08']]],
-  ['Stone', 'Warm neutrals: text, lines, surfaces', [['0', '#ffffff'], ['50', '#f7f6f2'], ['200', '#e4e1d8'], ['400', '#a29d90'], ['600', '#5d594f'], ['900', '#1b1a16']]],
-  ['Signals', 'Information, warning, error', [['Cobalt', '#2f5c9e'], ['Warning', '#a35f00'], ['Error', '#b42318'], ['Plum', '#7a4e8c']]],
+  ['Pine', 'Primary actions, brand, success', [['50', '#f3f3f3'], ['100', '#e3e3e3'], ['300', '#5a5a5a'], ['500', '#111111'], ['600', '#111111'], ['700', '#111111'], ['900', '#111111']]],
+  ['Saffron', 'Accent, highlights, "reach" options', [['50', '#f6f6f6'], ['100', '#e8e8e8'], ['300', '#c2c2c2'], ['500', '#5a5a5a'], ['700', '#111111']]],
+  ['Stone', 'Warm neutrals: text, lines, surfaces', [['0', '#ffffff'], ['50', '#f6f6f6'], ['200', '#e1e1e1'], ['400', '#9d9d9d'], ['600', '#595959'], ['900', '#1a1a1a']]],
+  ['Signals', 'Information, warning, error', [['Cobalt', '#111111'], ['Warning', '#111111'], ['Error', '#111111'], ['Plum', '#111111']]],
 ]
 
 const TYPE = [
@@ -83,7 +83,6 @@ export default function UIKit() {
       <ul className="ds-kit-list">{MOTION.map(([k, v]) => <li key={k}><b>{k}</b><span>{v}</span></li>)}</ul>
       <p className="kit-intro"><Info size={14}/> Pages fade up on navigation, a Pine→Saffron progress bar tracks loading, buttons ripple on press,
         sections reveal on scroll and a soft ring follows the pointer on desktop. All motion is disabled for people who prefer reduced motion.</p>
-      <Stepper step={1}/>
     </section>
 
     <Modal open={modal} onClose={() => setModal(false)} title="Example dialog"><div className="ac-modal-form">

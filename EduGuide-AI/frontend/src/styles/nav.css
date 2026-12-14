@@ -1,0 +1,57 @@
+/* Global navigation (v4). Loaded last; owns every rule for .gn-*.
+   One bar, one active indicator, one primary action at every width. */
+.gn{position:sticky;top:0;z-index:60;background:rgba(251,251,251,.86);
+  -webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);
+  border-bottom:1px solid rgba(0,0,0,.08)}
+.gn-bar{height:52px;width:min(1080px,calc(100% - 40px));margin:0 auto;display:flex;align-items:center;gap:24px}
+.gn .brand{flex:none}
+.gn-links{display:flex;align-items:center;gap:4px;margin:0 auto}
+.gn-link{position:relative;display:inline-flex;align-items:center;gap:6px;height:52px;padding:0 12px;
+  font-size:14px;line-height:1;color:rgba(0,0,0,.72);letter-spacing:-.01em;text-decoration:none !important}
+.gn-link:hover{color:var(--ap-ink,#111111)}
+.gn-link.active{color:var(--ap-ink,#111111);font-weight:600}
+.gn-link.active::after{content:'';position:absolute;left:12px;right:12px;bottom:0;height:2px;border-radius:2px;background:var(--ap-ink,#111111)}
+.gn-link::before{content:none}
+.gn-tag{font-size:11px;font-weight:600;color:var(--ap-good,#111111);background:#f0f0f0;border-radius:999px;padding:3px 7px;line-height:1}
+.gn-end{display:flex;align-items:center;gap:10px;flex:none}
+.gn-cta{display:inline-flex;align-items:center;height:34px;padding:0 16px;border-radius:999px;background:var(--ap-blue,#111111);
+  color:#ffffff !important;font-size:14px;font-weight:500;letter-spacing:-.01em;white-space:nowrap;text-decoration:none !important}
+.gn-cta:hover{background:var(--ap-blue-hover,#333333)}
+.gn-account{display:flex;align-items:center;gap:8px}
+.gn-user{width:28px;height:28px;border-radius:50%;background:#111111;color:#ffffff;font-size:12px;font-weight:600;display:grid;place-items:center;flex:none}
+.gn-email{max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;color:#424242}
+.gn-out{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 14px;border:1px solid #111111;border-radius:999px;background:#ffffff;color:#111111;font:inherit;font-size:14px;font-weight:500;white-space:nowrap;cursor:pointer}
+.gn-out:hover{background:#111111;color:#ffffff}
+.gn-menu{display:none;width:40px;height:40px;border:0;border-radius:10px;background:transparent;color:var(--ap-ink,#111111);place-items:center;cursor:pointer}
+.gn-menu:hover{background:rgba(0,0,0,.05)}
+.gn :focus-visible{outline:2px solid var(--ap-blue,#111111);outline-offset:2px;border-radius:8px}
+.gn-scrim,.gn-sheet{display:none}
+body.gn-locked{overflow:hidden}
+
+@media (max-width:900px){
+  .gn-links{display:none}
+  .gn-bar{justify-content:space-between;gap:10px;width:calc(100% - 28px)}
+  .gn-menu{display:grid}
+  .gn-account:not(.always){display:none}
+  .gn-account.always .gn-email{display:none}
+  .gn-cta{height:32px;padding:0 14px;font-size:13px}
+  .gn-scrim{display:block;position:fixed;inset:52px 0 0;background:rgba(0,0,0,.28);animation:gn-fade .18s ease-out}
+  .gn-sheet{display:flex;flex-direction:column;position:absolute;left:0;right:0;top:52px;background:#fbfbfb;
+    padding:8px 20px 20px;border-bottom:1px solid rgba(0,0,0,.08);box-shadow:0 18px 30px rgba(0,0,0,.08);animation:gn-drop .2s ease-out}
+  .gn-sheet .gn-link{height:auto;padding:16px 4px;font-size:19px;border-bottom:1px solid #e8e8e8;justify-content:flex-start}
+  .gn-sheet .gn-link.active::after{display:none}
+  .gn-sheet .gn-link.active{color:var(--ap-blue,#111111)}
+  .gn-sheet-cta{margin-top:18px;display:flex;justify-content:center;align-items:center;height:48px;border-radius:999px;
+    background:var(--ap-blue,#111111);color:#ffffff !important;font-size:17px;text-decoration:none !important}
+  .gn-sheet-account{margin-top:16px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:16px;border-top:1px solid #e8e8e8;font-size:14px;color:#424242}
+  .gn-sheet-account span{min-width:0;overflow-wrap:anywhere}
+  .gn-sheet-account .gn-out{height:44px;font-size:15px;flex:none}
+}
+@media (max-width:360px){.gn .brand .brand-ai{display:none}}
+@keyframes gn-fade{from{opacity:0}}
+@keyframes gn-drop{from{opacity:0;transform:translateY(-6px)}}
+@media (prefers-reduced-motion:reduce){.gn-scrim,.gn-sheet{animation:none}}
+@media print{.gn{display:none}}
+html body .empty-state > p { color: #424242; }
+
+@media (min-width:901px) and (max-width:1120px){.gn-email{display:none}}

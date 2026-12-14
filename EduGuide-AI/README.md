@@ -17,11 +17,11 @@ docker compose up --build -d
 - **Student website:** http://localhost:5173
 - **Admin login:** http://localhost:5173/admin/login
 - **UI/UX kit:** http://localhost:5173/ui-kit
-- **FastAPI interactive docs:** http://localhost:8000/docs
-- **Health check:** http://localhost:8000/health
+- **FastAPI interactive docs:** set `API_DOCS=true`, then http://localhost:8002/docs
+- **Health check:** http://localhost:8002/health
 - **Admin demo credentials:** `admin@eduguide.example.com` / `ChangeMe123!` (**change before any public deployment**).
 - **Student OTP demo:** enter any valid non-admin email; the local demo OTP is `123456` and shown in the interface.
-- **Cashfree demo:** the payment step has an explicit **Simulate ₹50 payment** control; **no money is collected**.
+- **Cashfree demo:** checkout is simulated until Cashfree keys are added; **no money is collected**.
 - **Database:** PostgreSQL 16 inside Docker; persistent named volume.
 - **Original uploads:** local named Docker volume in demo or Cloudflare R2 if configured.
 
@@ -47,24 +47,28 @@ docker compose --profile research up --build -d
 
 ## Student UX
 
-1. Homepage → **Predict admission**. No login prompts.
-2. Enter exam, rank, category → interests, location, budget → review.
-3. Click **Get my prediction · ₹50**.
-4. Only now: email → 6-digit OTP → account automatically created.
-5. Cashfree one-time order and checkout (or explicit local demo payment).
-6. Backend verifies payment. Student sees a historical-cutoff report and can download PDF.
-7. Reopening the same paid report from **My Predictions** is free. A new prediction request needs another ₹50 payment.
+1. One form, on the home page and at `/predict`: exam, round, rank, category, one or two branches and optional cities. No sign-in.
+2. One payment screen (`/unlock`): email code, one consent box, pay.
+3. The report (`/report/:id`): Colleges (Safer, Target, Reach, Long shots), My list (ordered, saved to the account, PDF) and Compare (chances, NIRF band, placements, demand and COMEDK fees, each with its year and source) with **Ask AI**.
 
-The signup form never asks for a password. A payer mobile number is requested **only for real Cashfree checkout** because the gateway requires it.
+The signup form never asks for a password. A mobile number is requested only for a real Cashfree checkout, because the gateway requires it.
 
-## Admin UX
+## Admin console (`/admin`)
 
-- Separate `/admin/login` with staff credentials (in production, add MFA before launch).
-- Dashboard: prediction requests, paid reports, student counts, gross collections.
-- Cutoff imports: CSV/XLSX, preview, validation errors, approval/publish step, original file archive.
-- Career intelligence: curated technology-to-branch mappings; draft/publish workflow.
-- Payment ledger, students, audit logs.
-- Imported datasets are versioned at the **file upload level**; updates to an existing cutoff key replace the active record and record the operation in the audit log. Full record-level version history/rollback is a further hardening task.
+- **Super admin** opens everything and manages **Team and roles**: add a person, choose Super admin or Admin, switch each control on or off, deactivate an account (signs them out at once), send a new password link, sign out everywhere. One active super admin always remains.
+- **Admin** opens only the controls that are switched on: Payments, Refunds, Students, Price, Audit logs, Admission data, Career research, System health. The server enforces this on every request.
+- **Pricing** changes the report price immediately on the site, in checkout, in Cashfree orders and in chatbot answers. `PREDICTION_PRICE_PAISE` is only the starting price.
+- **Payments** shows every order with its full history (who, when, device, location, IP, gateway data), CSV export, and **Refund**, full or partial, back to the original payment source through Cashfree.
+- **Activity logs** record every request and event with device and location. Location comes from `ipwho.is` for staff and payment activity (`GEOIP_LOOKUP`), or from Cloudflare headers when present.
+
+## Accounts, sessions and access
+
+- **Two separate sign-ins.** Students use an email code on the website; staff use a password at `/admin/login`. They have separate accounts, cookies and sessions, so one person can be both with the same email, and signing in to one never signs in to the other. Blocking a student does not touch their staff access.
+- **Sessions live on the server** (`user_sessions`). The browser holds a random token in an `HttpOnly` cookie (`Secure` and `__Host-` on https; `SameSite=Strict` for staff) and the database holds only its hash. Staff are signed out after `STAFF_IDLE_MINUTES` (60) without activity and always after `STAFF_SESSION_HOURS` (12); students after 14 idle days or 30 days.
+- **No report without payment.** Every route that reads a report checks for a confirmed payment by that student. Prices are set on the server only, and Cashfree payments are confirmed by signed webhook or by asking Cashfree. Simulated checkout and on-screen test codes work only when `FRONTEND_URL` is this computer or local network.
+- **Endpoints.** `/docs` and the API schema are off unless `API_DOCS=true`, and console addresses answer 404 to anyone without a staff session. A browser's developer tools can always show the calls its own page makes; the checks above are what protect them.
+
+The first super admin is created from `ADMIN_EMAIL` and `ADMIN_PASSWORD`. New staff choose their own password from a one-time link.
 
 ## Folder layout
 
@@ -109,11 +113,13 @@ These tests run on an isolated demo SQLite file to avoid needing Docker. The dep
 Copy `.env.example` to `.env`; **never commit `.env`**.
 
 - **Brevo:** `BREVO_API_KEY`, verified `BREVO_SENDER_EMAIL`, sender name. When `ENVIRONMENT=production`, OTPs are emailed using the Brevo API. Rate limiting requires Redis.
-- **Cashfree:** `CASHFREE_CLIENT_ID`, `CASHFREE_CLIENT_SECRET`, `CASHFREE_ENVIRONMENT=sandbox` while testing. The backend creates an order and returns a payment session ID; the frontend invokes Cashfree's checkout SDK. Configure Cashfree to send payment webhooks to `https://YOUR-API-DOMAIN/api/v1/payments/webhook`. Verify endpoint and settlement with your Cashfree merchant account. Demo confirm is inaccessible in production.
+- **Cashfree:** set `CASHFREE_CLIENT_ID` and `CASHFREE_CLIENT_SECRET`, with `CASHFREE_ENVIRONMENT=sandbox` while testing. In demo mode, sandbox keys switch on the real Cashfree sandbox checkout and refunds; production keys are ignored in demo mode, so no real money can move. In the Cashfree dashboard add the webhook `https://YOUR-API-DOMAIN/api/v1/payments/webhook` for payment and refund events. Without a public webhook address, use **Update from Cashfree** and **Check status** in the console.
 - **Cloudflare R2:** private bucket and S3-compatible API credentials: `R2_ENDPOINT`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`. Used to archive uploaded raw cutoff files. Paid PDFs are generated on demand; R2 report archiving is not implemented yet.
 - **PostgreSQL:** the DB URL points to the `postgres` container on Compose. For production use managed PostgreSQL or a separately backed-up server.
 - **Admission data (required for College Intelligence):** a new database has no cutoff records, so the branch list stays empty. After `alembic upgrade head`, load the verified KCET/COMEDK dataset once (about 260k records; checksums are verified; safe to re-run):
   `cd backend && python -m app.seed_admission_data` (add `--replace` to reload).
+  With Docker: `docker compose run --rm --no-deps -v ./data:/data:ro api python -m app.seed_admission_data`.
+  The source files live in `data/verification/`, which is git-ignored: copy that folder when you clone the project.
 - **Docker:** the local Nginx web container proxies `/api` to the internal FastAPI container; for Cloudflare Pages, configure equivalent same-origin API routing. HttpOnly cookies assume a same-site architecture.
 
 ### Production configuration requirements
@@ -126,7 +132,7 @@ Before any public deployment, set `ENVIRONMENT=production`, unique strong `SECRE
 |---|---|---|
 | UI/UX | Responsive student journey, admin, green tokens, toast feedback, modal, focus, loading/skeleton and empty states | Browser usability/accessibility test pass |
 | Login | Brevo-email OTP, login at final conversion step, HttpOnly cookie, admin password | Staff MFA, user session revocation, stronger abuse controls |
-| Payment | Cashfree order creation + signature-checked webhook + server-side order status verification | Live merchant account testing, refunds/reconciliation, invoice/tax workflow |
+| Payment | Cashfree order creation + signature-checked webhook + server-side order status verification | Live merchant account testing, reconciliation, invoice/tax workflow |
 | Admission guidance | Admin CSV/XLSX import, historical closing-rank fit, explainable report | Verified KEA/COMEDK sources, normalization, actual forecasting models, backtesting, seat matrices |
 | AI careers | Curated interest-branch mappings, research library with source metadata, scheduled OpenAlex draft acquisition | Self-hosted Qwen inference, automated GDELT ingestion, evidence scoring, validated occupational mapping |
 | Storage | PostgreSQL and R2 import archive; optional demo local storage | Private PDF archival, backups and retention rules |

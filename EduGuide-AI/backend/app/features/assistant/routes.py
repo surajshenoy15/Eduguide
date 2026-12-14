@@ -28,7 +28,7 @@ from app.features.assistant.college_context import (
     _short, ambiguous_answer, analyse, compare_rank_note, display_block, eligibility_block,
     eligibility_notes, unknown_answer,
 )
-from app.features.assistant.knowledge import PLATFORM_FACTS, instant_answer
+from app.features.assistant.knowledge import instant_answer, platform_facts
 
 router = APIRouter(prefix='/assistant', tags=['Site Assistant'])
 settings = get_settings()
@@ -52,8 +52,12 @@ SYSTEM_PROMPT = (
     'placement packages or dates; if you mention reputation or placements from general knowledge, say it is '
     'approximate and suggest the college\'s official placement report or NIRF. Point to KEA (KCET) / COMEDK for '
     'official rules.\n\n'
-    'About the website:\n' + PLATFORM_FACTS
+    'About the website:\n'
 )
+
+
+def _system() -> str:
+    return SYSTEM_PROMPT + platform_facts()
 
 
 # Small local models ramble and drift; keep them short and on-topic.
@@ -69,10 +73,34 @@ class ChatTurn(BaseModel):
     content: str = Field(min_length=1, max_length=8000)
 
 
+class CompareSeat(BaseModel):
+    college: str = Field(max_length=160)
+    code: str = Field(default='', max_length=20)
+    branch: str = Field(max_length=160)
+    city: str = Field(default='', max_length=80)
+    last_cutoff: float | None = None
+    last_year: int | None = None
+    estimate: float | None = None
+    band: Literal['Long shot', 'Reach', 'Target', 'Safer']
+    nirf: str | None = Field(default=None, max_length=30)
+    median_salary: int | None = Field(default=None, ge=0, le=100000000)
+    placed_percent: int | None = Field(default=None, ge=0, le=100)
+    annual_fee: int | None = Field(default=None, ge=0, le=100000000)
+
+
+class CompareContext(BaseModel):
+    exam: Literal['KCET', 'COMEDK']
+    rank: float = Field(gt=0, le=5000000)
+    category: str = Field(max_length=12)
+    seats: list[CompareSeat] = Field(min_length=2, max_length=3)
+
+
 class AssistantRequest(BaseModel):
     # The widget sends the recent conversation; facts like the visitor's rank are read from all of it,
     # while the model itself sees the last few turns.
     messages: list[ChatTurn] = Field(min_length=1, max_length=40)
+    # Set by "Ask AI" inside a paid report: the seats being compared and the student's rank.
+    compare: CompareContext | None = None
 
 
 # ---------- provider selection ----------
@@ -246,6 +274,71 @@ def _offline_answer(question: str, rows: list[dict]) -> str:
     return '\n\n'.join(lines)
 
 
+def compare_seats_answer(c: CompareContext) -> str:
+    """Which of these seats suits this rank, from the report's own numbers."""
+    def cut(s):
+        return s.estimate or s.last_cutoff or 0
+
+    def label(s):
+        return f'{s.college} ({s.code})' if s.code else s.college
+
+    ranked = sorted(c.seats, key=cut)
+    top, easiest = ranked[0], ranked[-1]
+    stretch = ('Reach', 'Long shot')
+    fits = [s for s in ranked if s.band not in stretch]
+    lines = [f'**For your {c.exam} rank {c.rank:,.0f} ({c.category})**']
+    meaning = {'Reach': 'possible only if cutoffs move in your favour', 'Target': 'close match for your rank',
+               'Safer': 'comfortably within your rank', 'Long shot': 'it closed well before your rank'}
+    for s in ranked:
+        seen = f'closed at {s.last_cutoff:,.0f} in {s.last_year}' if s.last_cutoff and s.last_year else 'no published cutoff'
+        guess = f', we expect about {s.estimate:,.0f}' if s.estimate else ''
+        lines.append(f'- **{label(s)}**, {s.branch}: {seen}{guess}. **{s.band}**: {meaning[s.band]}.')
+    out = ['\n'.join(lines)]
+    if cut(top) != cut(easiest):
+        out.append(f'**My suggestion:** put **{label(top)}** first. It fills with better-ranked students, which usually means stronger demand. '
+                   + ("It's a long shot for you, but listing" if top.band == 'Long shot' else 'Listing')
+                   + ' it first never costs you a seat lower down. '
+                   + (f'Keep **{label(easiest)}** below it as the safer choice.' if easiest.band not in stretch
+                      else 'Add at least two **Safer** choices below these, because all of them are a stretch.'))
+    elif not fits:
+        out.append('All of these are a stretch for your rank, so add at least two **Safer** choices below them.')
+    about = []
+    for s in ranked:
+        bits = [f'NIRF {s.nirf} in India' if s.nirf else '', f'median salary Rs {s.median_salary / 100000:.2f} lakh'.replace('.00', '') if s.median_salary else '',
+                f'{s.placed_percent}% placed' if s.placed_percent else '', f'yearly fee Rs {s.annual_fee:,}' if s.annual_fee else '']
+        if any(bits):
+            about.append(f"- **{label(s)}**: {', '.join(b for b in bits if b)}")
+    if about:
+        out.append('**The colleges** (whole-college figures)\n' + '\n'.join(about))
+    branches = list(dict.fromkeys(s.branch for s in ranked))
+    cities = list(dict.fromkeys(s.city for s in ranked if s.city))
+    checks = []
+    if len(branches) > 1:
+        checks.append('**Branch first:** these are different branches. Pick the one you would enjoy for four years before the college name')
+    if len(cities) > 1:
+        checks.append(f'**City:** {" vs ".join(cities)}. Think about hostel cost and distance from home')
+    checks.append("**Placements:** compare each college's own placement report for your branch, plus its NIRF rank and fees")
+    out.append('**Before you decide**\n' + '\n'.join(f'- {x}' for x in checks))
+    return '\n\n'.join(out)
+
+
+async def _compare(c: CompareContext, messages: list[dict]):
+    answer = compare_seats_answer(c)
+    yield answer
+    if provider() != 'claude':      # small local models misread ranks; the answer above is complete without them
+        return
+    system = (_system() + '\n\nThe student has just been shown this comparison. Do not repeat its numbers. Add two or three '
+              'sentences on what is different about studying at these colleges, then ask what matters most to them.\n\n' + answer)
+    stream = _claude_stream(system, messages)
+    try:
+        first = await asyncio.wait_for(stream.__anext__(), settings.assistant_first_token_seconds)
+        yield '\n\n' + first
+        async for text in stream:
+            yield text
+    except (asyncio.TimeoutError, StopAsyncIteration, anthropic.APIError, httpx.HTTPError, RuntimeError, ValueError):
+        return
+
+
 async def _answer(messages: list[dict], prior: list[str] | None = None):
     question = messages[-1]['content']
     if prior is None:
@@ -282,7 +375,7 @@ async def _answer(messages: list[dict], prior: list[str] | None = None):
             yield _offline_answer(question, rows)
             return
 
-    system = SYSTEM_PROMPT
+    system = _system()
     if shown:
         system += ('\n\nCollege data (already shown to the visitor, do not repeat the numbers):\n' + shown +
                    (f'\nVisitor: {ctx.exam} rank {ctx.rank:,}, category {ctx.category}.' if ctx.rank else ''))
@@ -350,7 +443,7 @@ async def chat(body: AssistantRequest, request: Request):
         raise HTTPException(422, 'The last message must be from the user.')
     prior = [t.content for t in body.messages[:-1] if t.role == 'user']
     return StreamingResponse(
-        _logged(_answer(messages, prior), messages[-1]['content'], prior),
+        _logged(_compare(body.compare, messages) if body.compare else _answer(messages, prior), messages[-1]['content'], prior),
         media_type='text/plain; charset=utf-8',
         headers={'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no', 'X-Assistant-Mode': provider()},
     )

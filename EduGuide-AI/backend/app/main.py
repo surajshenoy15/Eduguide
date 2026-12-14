@@ -1,10 +1,13 @@
 from contextlib import asynccontextmanager
 from urllib.parse import urlparse
-from fastapi import FastAPI, Request, HTTPException
+from fastapi import Depends, FastAPI, Request, HTTPException
+from sqlalchemy.orm import Session
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import get_settings
 from app.core.bootstrap import bootstrap
+from app.core.database import get_db
+from app.core.pricing import price_inr
 from app.features.auth.routes import router as auth_router
 from app.features.predictions.routes import router as prediction_router
 from app.features.payments.routes import router as payment_router
@@ -31,9 +34,13 @@ async def lifespan(app:FastAPI):
     # Build the assistant's college index in the background so the first chat is instant.
     from app.features.assistant.college_context import warm_up as warm_up_colleges
     asyncio.get_running_loop().run_in_executor(None, warm_up_colleges)
+    if not settings.database_url.startswith('sqlite'):
+        from app.features.predictions.routes import warm_up_options
+        asyncio.get_running_loop().run_in_executor(None, warm_up_options)
     yield
 
-app=FastAPI(title='EduGuide AI API',description='Paid historical admission guidance starter; forecasting ML is not implemented.',version='0.1.0',lifespan=lifespan)
+_docs={} if settings.api_docs else {'docs_url':None,'redoc_url':None,'openapi_url':None}
+app=FastAPI(title='EduGuide AI API',lifespan=lifespan,**_docs)
 app.add_middleware(CORSMiddleware,allow_origins=[settings.frontend_url],allow_credentials=True,allow_methods=['GET','POST','PUT','OPTIONS'],allow_headers=['Content-Type','Authorization'])
 
 @app.middleware('http')
@@ -48,7 +55,12 @@ async def origin_check(request:Request,call_next):
             content=request.headers.get('content-type','')
             if request.method=='POST' and not (content.startswith('application/json') or content.startswith('multipart/form-data')):
                 return JSONResponse({'detail':'Unsupported content type'},status_code=415)
-    return await call_next(request)
+    response=await call_next(request)
+    response.headers.setdefault('X-Content-Type-Options','nosniff')
+    response.headers.setdefault('Referrer-Policy','no-referrer')
+    # Answers can hold personal data, so nothing between us and the browser may keep a copy.
+    response.headers.setdefault('Cache-Control','no-store')
+    return response
 
 # Outermost: records every API request (and crashes) in the admin activity log.
 from app.core.activity import ActivityMiddleware
@@ -56,22 +68,12 @@ app.add_middleware(ActivityMiddleware)
 
 @app.get('/health',tags=['System'])
 def health():
-    return {'status':'ok','environment':settings.environment}
+    return {'status':'ok'}
 
 @app.get('/api/v1/config/public',tags=['System'])
-def public_config():
-    return {
-        'demo':settings.demo,
-        'runtime_mode':(
-            'REAL_STAGING'
-            if settings.real_staging
-            else settings.environment.upper()
-        ),
-        'payment_simulated':settings.payment_simulated,
-        'email_simulated':settings.email_simulated,
-        'synthetic_data_enabled':settings.demo,
-        'local_ai_configured':bool(settings.ollama_url),
-        'production_admission_release':False,'price_inr':settings.prediction_price_paise/100,'ml_forecasting_enabled':False,'career_feed_automated':False}
+def public_config(db:Session=Depends(get_db)):
+    # Only what the site needs to show. How the server is set up stays private.
+    return {'price_inr':price_inr(db),'payment_simulated':settings.payment_simulated}
 
 for router in (auth_router,prediction_router,payment_router,admin_router,career_router,reports_router,verified_data_router,legal_router,admin_legal_router,guide_router,chat_router,assistant_router):
     app.include_router(router,prefix='/api/v1')

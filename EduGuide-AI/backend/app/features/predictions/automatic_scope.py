@@ -18,6 +18,7 @@ from .dynamic_forecast import (
 
 from .branch_normalization import (
     VERSION as BRANCH_CATALOGUE_VERSION,
+    branch_label,
     canonical_branch
 )
 
@@ -42,6 +43,18 @@ def selected_branch(prediction):
         raise ValueError("Missing persisted branch selection")
 
     return normalize(branch)
+
+
+def selected_branches(prediction):
+    """One or two branches, the student's first choice first."""
+    first = selected_branch(prediction)
+
+    if first is None:
+        return []
+
+    chosen = (getattr(prediction, "result", None) or {}).get("selected_branches") or [first]
+
+    return list(dict.fromkeys(normalize(branch) for branch in chosen))
 
 
 def latest_candidate_year(db, exam, quota):
@@ -257,32 +270,46 @@ def branch_catalogue(db, exam, category, round_no):
 
 def resolve_student(db, body):
 
-    branch = normalize(body.branch)
+    second = getattr(body, "second_branch", None)
 
-    notice = category_notice(
-        db, body.exam, body.category
-    )
+    branches = list(dict.fromkeys(
+        normalize(value) for value in (body.branch, second) if value
+    ))
 
-    catalogue = (
-        branch_catalogue
-        if is_family(branch)
-        else exact_branch_catalogue
-    )
-
-    options = catalogue(
+    # Read the evidence once; both catalogues come from it.
+    exact = exact_branch_catalogue(
         db,
         body.exam,
         body.category,
         body.round_no
     )
 
-    if branch not in options:
-        raise ValueError(
-            "No usable evidence for this exact branch, "
-            "category and counselling round."
-        )
+    grouped = group_catalogue(exact)
 
-    scope = options[branch]
+    scopes = []
+
+    for branch in branches:
+
+        options = grouped if is_family(branch) else exact
+
+        if branch not in options:
+            raise ValueError(
+                f"No published closing ranks for {branch_label(branch)} "
+                "in this category and round. Remove it or try another round."
+            )
+
+        scopes.append(options[branch])
+
+    branch, scope = branches[0], scopes[0]
+
+    if any(
+        other[field] != scope[field]
+        for other in scopes
+        for field in ("reference_year", "quota", "forecast_target_year")
+    ):
+        raise ValueError(
+            "These two branches can't share one report. Choose one of them."
+        )
 
     return SimpleNamespace(
         exam=body.exam,
@@ -297,6 +324,7 @@ def resolve_student(db, body):
         result={
             "admission_input_version": INPUT_VERSION,
             "selected_branch": branch,
+            "selected_branches": branches,
             "branch_catalogue_version":
                 BRANCH_CATALOGUE_VERSION,
             "forecast_target_year":

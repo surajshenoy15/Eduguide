@@ -1,0 +1,86 @@
+/* Additions to admin-console.css for team, pricing and payments. Black, white and greys only. */
+.ac-table td small { display: block; color: #6b6b6b; font-size: 12px; margin-top: 2px; }
+.ac-table td.ac-from { max-width: 230px; font-size: 13px; }
+.ac-drawer-acts { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 18px; }
+.ac-hint { margin: 10px 0 0; color: #5f5f5f; font-size: 13px; line-height: 1.5; }
+.ac-err-text { color: #111; font-weight: 600; }
+html body .ac-app :is(.btn), html body .modal .btn { font-size: 14px; min-height: 40px; padding: 0 16px; border-radius: 10px !important; font-weight: 500 !important; }
+
+.ac-pill { border: 1px solid #111; }
+.ac-pill-ok { background: #111; color: #fff; }
+.ac-pill-warn { background: #fff; color: #111; border-color: #a1a1a1; }
+.ac-pill-err { background: #fff; color: #111; border-style: dashed; }
+
+.ac-switch { flex: none; width: 44px; height: 26px; padding: 2px; border: 0; border-radius: 999px; background: #bdbdbd; cursor: pointer; transition: background .18s; }
+.ac-switch span { display: block; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .18s; }
+.ac-switch[aria-checked="true"] { background: #111; }
+.ac-switch[aria-checked="true"] span { transform: translateX(18px); }
+.ac-switch:disabled { opacity: .4; cursor: not-allowed; }
+.ac-switch:focus-visible { outline: 2px solid #111; outline-offset: 2px; }
+
+.ac-active-row, .ac-controls li { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.ac-active-row { margin: 0 0 18px; padding: 14px 16px; border: 1px solid #dcdcdc; border-radius: 12px; }
+.ac-active-row b, .ac-controls b { display: block; font-size: 14px; font-weight: 600; }
+.ac-active-row small, .ac-controls small { display: block; color: #5f5f5f; font-size: 12.5px; line-height: 1.45; }
+.ac-controls { list-style: none; margin: 0; padding: 0; }
+.ac-controls li { padding: 11px 0; border-top: 1px solid #ebebeb; }
+.ac-controls li:first-child { border-top: 0; }
+.ac-roles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 14px; }
+.ac-roles button { padding: 12px 14px; border: 1px solid #d2d2d2; border-radius: 12px; background: #fff; color: #111; text-align: left; font: inherit; cursor: pointer; }
+.ac-roles button.on { border-color: #111; box-shadow: inset 0 0 0 1px #111; }
+.ac-roles b { display: block; font-size: 14px; } .ac-roles small { color: #5f5f5f; font-size: 12.5px; line-height: 1.4; display: block; margin-top: 2px; }
+.ac-roles p { grid-column: 1 / -1; margin: 0; }
+.ac-save { position: sticky; bottom: 0; display: flex; justify-content: flex-end; gap: 8px; margin: 12px -4px 0; padding: 12px 4px; border-top: 1px solid #e2e2e2; background: #fff; }
+.ac-invite { margin: 0 0 18px; padding: 14px 16px; border-radius: 12px; background: #f1f1f1; }
+.ac-invite b { display: block; font-size: 14px; line-height: 1.4; } .ac-invite > div { display: flex; gap: 8px; margin: 10px 0 8px; } .ac-invite small { color: #5f5f5f; font-size: 12.5px; line-height: 1.45; display: block; }
+html body .ac-invite .input { min-height: 40px; font-size: 13px; min-width: 0; flex: 1; }
+
+.ac-modal-form { display: grid; gap: 14px; }
+.ac-modal-form > h2, .ac-modal-form > p { margin: 0; } .ac-modal-form > p { color: #5f5f5f; font-size: 15px; line-height: 1.5; }
+.ac-modal-acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+.ac-check { display: grid; grid-template-columns: 20px 1fr; gap: 10px; font-size: 14px; line-height: 1.45; } .ac-check input { width: 18px; height: 18px; margin: 1px 0 0; }
+.modal { max-height: calc(100dvh - 32px); overflow: auto; }
+
+.ac-trail { list-style: none; margin: 0; padding: 0 0 0 18px; border-left: 2px solid #e2e2e2; }
+.ac-trail li { position: relative; padding: 0 0 18px; }
+.ac-trail li::before { content: ''; position: absolute; left: -24px; top: 5px; width: 10px; height: 10px; border-radius: 50%; background: #111; box-shadow: 0 0 0 3px #fff; }
+.ac-trail li > div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.ac-trail b { font-size: 14px; } .ac-trail b::first-letter { text-transform: uppercase; }
+.ac-trail time { color: #6b6b6b; font-size: 12px; white-space: nowrap; }
+.ac-trail p { margin: 3px 0 2px; font-size: 13.5px; line-height: 1.45; color: #333; overflow-wrap: anywhere; }
+.ac-trail small { display: block; color: #5f5f5f; font-size: 12.5px; line-height: 1.5; overflow-wrap: anywhere; }
+.ac-trail details { margin-top: 4px; font-size: 12.5px; } .ac-trail summary { cursor: pointer; color: #333; width: max-content; }
+.ac-refunds { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 8px; }
+.ac-refunds li { padding: 12px 14px; border: 1px solid #dcdcdc; border-radius: 12px; }
+.ac-refunds li > div { display: flex; align-items: center; gap: 10px; } .ac-refunds time { margin-left: auto; color: #6b6b6b; font-size: 12px; }
+.ac-refunds p { margin: 6px 0 2px; font-size: 14px; } .ac-refunds small { display: block; color: #5f5f5f; font-size: 12.5px; line-height: 1.5; } .ac-refunds .btn { margin-top: 10px; }
+
+.ac-price { display: grid; gap: 14px; align-content: start; justify-items: start; } .ac-price .ac-card-head, .ac-price .field { width: 100%; margin: 0; }
+.ac-price-field { display: flex; align-items: baseline; gap: 4px; padding-bottom: 4px; border-bottom: 2px solid #111; font-size: 56px; font-weight: 600; letter-spacing: -.03em; line-height: 1.1; }
+.ac-price-field input { width: 3.2ch; border: 0; outline: 0; padding: 0; background: transparent; font: inherit; letter-spacing: inherit; color: #111; font-variant-numeric: tabular-nums; }
+.ac-quick { display: flex; gap: 8px; } .ac-quick button { min-height: 36px; padding: 0 14px; border: 1px solid #d2d2d2; border-radius: 999px; background: #fff; font: inherit; font-size: 14px; cursor: pointer; } .ac-quick button.on { background: #111; border-color: #111; color: #fff; }
+.ac-price .ac-hint, .ac-price .ac-err-text { margin: 0; }
+.ac-setup { min-height: 100vh; display: grid; align-content: center; justify-items: center; gap: 24px; padding: 24px 16px; background: #f5f5f5; }
+@media (max-width: 560px) { .ac-roles { grid-template-columns: 1fr; } .ac-invite > div { flex-direction: column; } .ac-drawer-acts .btn { flex: 1 1 100%; } }
+html body .ac-kpis { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+html body .ac-setup { min-height: 100vh; width: 100%; }
+html body .ac-drawer-body .ac-subhead { margin: 22px 0 10px; }
+html body .ac-drawer-body > .ac-subhead:first-child { margin-top: 0; }
+html body .ac-drawer header h2 { font-size: 22px; margin-top: 8px; }
+
+html body .ac-logs { table-layout: fixed; min-width: 860px; }
+html body .ac-logs td.ac-event { display: table-cell; }
+html body .ac-logs td.ac-event > * { display: inline-block; vertical-align: top; }
+html body .ac-logs td.ac-event > div { width: calc(100% - 20px); margin-left: 10px; }
+html body .ac-logs td.ac-event b, html body .ac-logs .ac-who b { max-width: 100%; }
+html body .ac-logs th:nth-child(4) { width: 21%; } html body .ac-logs th:nth-child(5) { width: 22%; }
+html body .ac-logs td small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html body .ac-time { white-space: nowrap; }
+@media (max-width: 720px) { html body .ac-logs { table-layout: auto; min-width: 0; } html body .ac-logs td.ac-from { display: none; } html body .ac-logs td.ac-event { display: flex; } html body .ac-logs td:nth-child(6) { grid-area: result; } }
+html body .ac-related .ac-pill { flex: none; }
+@media (max-width: 640px) { html body .ac-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+.ac-signout { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; border: 1px solid #111; border-radius: 10px; background: #fff; color: #111; font: inherit; font-size: 14px; font-weight: 500; white-space: nowrap; cursor: pointer; }
+.ac-signout:hover { background: #111; color: #fff; }
+@media (max-width: 640px) { html body .ac-live, html body .ac-crumbs > span, html body .ac-crumbs > svg { display: none; } }
+.ac-dl + .ac-drawer-acts { margin-top: 16px; }

@@ -1,7 +1,6 @@
 
 """Real-data student intelligence with separate release controls."""
 
-import os
 import json
 import hashlib
 
@@ -14,6 +13,7 @@ from .dynamic_forecast import preview, normalize
 
 from .automatic_scope import (
     selected_branch,
+    selected_branches,
     INPUT_VERSION
 )
 
@@ -36,9 +36,7 @@ def enabled():
         get_settings().real_staging
         or (
             get_settings().demo
-            and os.getenv(
-                "EDUGUIDE_ENABLE_UNIFIED_STUDENT_DEMO"
-            ) == "1"
+            and get_settings().student_predictions_enabled
         )
     )
 
@@ -101,6 +99,18 @@ def calculate(db, prediction, *, include_career):
         raise ValueError("Explicit admission scope required")
 
     branch = selected_branch(prediction)
+
+    branches = selected_branches(prediction)
+
+    def preference(row):
+        """0 for the first choice, 1 for the second, None for any other branch."""
+        return next(
+            (
+                index for index, chosen in enumerate(branches)
+                if matches_branch(prediction, row["branch"], chosen)
+            ),
+            None
+        )
 
     if get_settings().real_staging and branch is None:
         raise ValueError(
@@ -175,7 +185,7 @@ def calculate(db, prediction, *, include_career):
             row for row in items
             if (
                 branch is None
-                or matches_branch(prediction, row["branch"], branch)
+                or preference(row) is not None
             )
             and any(
                 observation["year"] == reference_year
@@ -235,10 +245,23 @@ def calculate(db, prediction, *, include_career):
 
         enriched.sort(key=student_order)
 
-        return (
-            enriched if full_results
-            else balanced_selection(enriched, student_order)
-        ), metadata
+        if full_results or len(branches) < 2:
+            return (
+                enriched if full_results
+                else balanced_selection(enriched, student_order)
+            ), metadata
+
+        # Two branches: each gets its own full selection, so the more
+        # popular one can't crowd out the other.
+        chosen = []
+
+        for index in range(len(branches)):
+            chosen += balanced_selection(
+                [row for row in enriched if preference(row) == index],
+                student_order
+            )
+
+        return sorted(chosen, key=student_order), metadata
 
     result = preview(
         db,
@@ -248,7 +271,7 @@ def calculate(db, prediction, *, include_career):
         0,
         prediction.quota,
         prediction.category,
-        None if full_results else 40,
+        None if full_results else 40 * max(1, len(branches)),
         location=prediction.location,
         rank=str(prediction.rank),
         interests=prediction.interests or [],
@@ -271,9 +294,13 @@ def calculate(db, prediction, *, include_career):
     if branch is not None:
 
         assert all(
-            matches_branch(prediction, row["branch"], branch)
+            preference(row) is not None
             for row in result["results"]
         )
+
+    if len(branches) > 1:
+        for row in result["results"]:
+            row["preference"] = preference(row) + 1
 
     assert result["production_approved"] is False
 
@@ -335,6 +362,17 @@ def student_coverage(db, prediction):
             else "NO_MATCHING_CANDIDATE_EVIDENCE"
         ),
         "matching_programmes":len(usable),
+        "by_branch":[
+            {
+                "branch":value,
+                "label":branch_label(value),
+                "count":sum(
+                    matches_branch(prediction,row["branch"],value)
+                    for row in usable
+                )
+            }
+            for value in selected_branches(prediction)
+        ],
         "can_continue":bool(usable),
         "is_demo":not get_settings().real_staging,
         "runtime_mode":(
@@ -457,6 +495,11 @@ def build_student_report(db, prediction):
             {
                 "admission_input_version": INPUT_VERSION,
                 "selected_branch": selected_branch(prediction),
+                "selected_branches": selected_branches(prediction),
+                "selected_branch_labels": [
+                    branch_label(value)
+                    for value in selected_branches(prediction)
+                ],
                 "admission_scope_policy": (
                     (prediction.result or {}).get(
                         "admission_scope_policy",
@@ -590,8 +633,10 @@ def build_student_report(db, prediction):
             BRANCH_CATALOGUE_VERSION
         )
 
-        report["selected_branch_label"] = branch_label(
-            report["selected_branch"]
+        chosen = selected_branches(prediction)
+
+        report["selected_branch_label"] = " and ".join(
+            branch_label(value) for value in chosen
         )
 
         for row in report["recommendations"]:
@@ -603,9 +648,14 @@ def build_student_report(db, prediction):
                 canonical
             )
 
-            if is_family(report["selected_branch"]):
+            own_branch = next(
+                value for value in chosen
+                if matches_branch(prediction, row["branch"], value)
+            )
 
-                row["branch_group"] = report["selected_branch"]
+            if is_family(own_branch):
+
+                row["branch_group"] = own_branch
 
                 # Existing report UI displays this field.
                 # Use the original college programme title.
@@ -613,11 +663,5 @@ def build_student_report(db, prediction):
 
                 report["branch_selection_mode"] = "GROUP"
                 report["branch_family_version"] = FAMILY_VERSION
-
-            assert matches_branch(
-                prediction,
-                row["branch"],
-                report["selected_branch"]
-            )
 
     return report

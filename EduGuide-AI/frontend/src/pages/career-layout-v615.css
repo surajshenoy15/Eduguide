@@ -13,12 +13,12 @@ main:has(.eg-career-v608) {
 }
 
 :is([data-eg-career-ui="v615"], .eg-career-v608) {
-    --eg-green: #087c54;
-    --eg-green-dark: #07583d;
-    --eg-green-soft: #eaf6ef;
-    --eg-text: #172e24;
-    --eg-muted: #607268;
-    --eg-border: #dce5df;
+    --eg-green: #111111;
+    --eg-green-dark: #111111;
+    --eg-green-soft: #f3f3f3;
+    --eg-text: #111111;
+    --eg-muted: #6e6e6e;
+    --eg-border: #e3e3e3;
     --eg-white: #ffffff;
     --eg-radius: 14px;
 
@@ -201,7 +201,7 @@ main[data-eg-career-ui="v615"] .eg-career-v608 {
 :is(.active, .selected, .is-active,
     [aria-selected="true"], [aria-pressed="true"]) {
     background: var(--eg-green-soft) !important;
-    border-color: #77b99b !important;
+    border-color: #5a5a5a !important;
     color: var(--eg-green-dark) !important;
 }
 
@@ -214,7 +214,7 @@ main[data-eg-career-ui="v615"] .eg-career-v608 {
     padding: 28px !important;
     border: 1px solid var(--eg-border) !important;
     border-radius: 18px !important;
-    box-shadow: 0 4px 20px rgba(18, 60, 39, .035) !important;
+    box-shadow: 0 4px 20px rgba(17,17,17,.035) !important;
 }
 
 /* Four opportunity category cards */
@@ -283,7 +283,7 @@ main[data-eg-career-ui="v615"] .eg-career-v608 {
 :is(.active, .selected, .is-active,
     [aria-selected="true"], [aria-pressed="true"]) {
     background: var(--eg-green-soft) !important;
-    border-color: #77b99b !important;
+    border-color: #5a5a5a !important;
 }
 
 /* Form controls */
@@ -325,7 +325,7 @@ label {
 
 :is([data-eg-career-ui="v615"], .eg-career-v608)
 :is(input, select, textarea):focus {
-    outline: 2px solid #a5d5bc !important;
+    outline: 2px solid #cacaca !important;
     outline-offset: 1px;
     border-color: var(--eg-green) !important;
 }
@@ -333,7 +333,7 @@ label {
 :is([data-eg-career-ui="v615"], .eg-career-v608)
 input::placeholder {
     font-size: 13px !important;
-    color: #829188;
+    color: #8d8d8d;
 }
 
 /* Restore standard button dimensions */
@@ -360,7 +360,7 @@ button {
 
 :is([data-eg-career-ui="v615"], .eg-career-v608)
 :is(button, a):focus-visible {
-    outline: 3px solid #a5d5bc !important;
+    outline: 3px solid #cacaca !important;
     outline-offset: 3px !important;
 }
 
@@ -405,8 +405,8 @@ button:disabled {
 
 :is([data-eg-career-ui="v615"], .eg-career-v608)
 .career-result-card:hover {
-    border-color: #a8cbbb !important;
-    box-shadow: 0 5px 18px rgba(20, 75, 46, .055) !important;
+    border-color: #c3c3c3 !important;
+    box-shadow: 0 5px 18px rgba(17,17,17,.055) !important;
 }
 
 :is([data-eg-career-ui="v615"], .eg-career-v608)

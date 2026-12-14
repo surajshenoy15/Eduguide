@@ -64,7 +64,8 @@ def test_reviewed_report_uses_exact_decimal_and_source_link(client):
 
 
 def test_student_cannot_stage_or_publish(client):
+    client.cookies.clear()
     student_login(client,'stage-denied@example.org')
-    assert client.get('/api/v1/admin/data/imports').status_code==403
-    assert client.post('/api/v1/admin/data/imports/invalid/publish').status_code==403
+    assert client.get('/api/v1/admin/data/imports').status_code==404
+    assert client.post('/api/v1/admin/data/imports/invalid/publish').status_code==404
     client.post('/api/v1/auth/logout',json={})

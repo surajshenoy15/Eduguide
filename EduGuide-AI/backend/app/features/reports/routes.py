@@ -9,6 +9,7 @@ from fastapi.responses import StreamingResponse
 from reportlab.lib.pagesizes import A4
 from reportlab.lib import colors
 from reportlab.pdfgen.canvas import Canvas
+from pydantic import BaseModel,Field
 from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.models import User,Prediction
@@ -22,9 +23,9 @@ router=APIRouter(prefix='/reports',tags=['Reports'])
 @router.post('/{prediction_id}/email')
 def email_pdf_report(prediction_id:str,db:Session=Depends(get_db),user:User=Depends(current_user)):
     """Send the report PDF to the account's registered email."""
-    p=db.get(Prediction,prediction_id)
-    if not p or p.user_id!=user.id: raise HTTPException(404,'Report not found')
-    if p.status!='paid' or not select_renderer(p): raise HTTPException(409,'This report cannot be emailed yet.')
+    from app.features.predictions.routes import paid_owned_report
+    p=paid_owned_report(prediction_id,user,db)
+    if not select_renderer(p): raise HTTPException(409,'This report cannot be emailed yet.')
     try:
         email_report(p, user.email, background=False)
     except PermissionError as exc:
@@ -32,6 +33,24 @@ def email_pdf_report(prediction_id:str,db:Session=Depends(get_db),user:User=Depe
     except Exception:
         raise HTTPException(502,'We could not send the email right now. Please try again shortly.')
     return {'sent':True,'email':user.email}
+
+
+class ListPdf(BaseModel):
+    programme_ids: list[str] = Field(min_length=1, max_length=20)
+
+
+@router.post('/{prediction_id}/list-pdf')
+def my_list_pdf(prediction_id:str,body:ListPdf,db:Session=Depends(get_db),user:User=Depends(current_user)):
+    """The student's own list, in their order, as a PDF."""
+    from app.features.predictions.routes import paid_owned_report
+    from app.features.predictions.shortlist import programme_catalogue, validate_programme_ids
+    from .priority_report import render_list_pdf
+    p=paid_owned_report(prediction_id,user,db)
+    validate_programme_ids(body.programme_ids,programme_catalogue(p))
+    pdf=render_list_pdf(p,body.programme_ids)
+    log_event('report','list_pdf_downloaded',f'My list PDF with {len(body.programme_ids)} choices',user=user,resource=p.id)
+    return StreamingResponse(pdf,media_type='application/pdf',headers={
+        'Content-Disposition':f'attachment; filename="EduGuide-{p.exam}-my-list.pdf"','Cache-Control':'private, no-store'})
 
 
 def stamp_disclaimer(canvas, page_width):
@@ -46,15 +65,8 @@ def stamp_disclaimer(canvas, page_width):
 
 @router.get('/{prediction_id}/pdf')
 def pdf_report(prediction_id:str,db:Session=Depends(get_db),user:User=Depends(current_user)):
-    p=db.get(Prediction,prediction_id)
-    if not p or p.user_id!=user.id: raise HTTPException(404,'Report not found')
-    if p.status == 'paid_pending_report':
-        raise HTTPException(
-            409,
-            'Payment received. Report pending. No additional payment required.'
-        )
-    if p.status!='paid': raise HTTPException(402,'Payment required')
-
+    from app.features.predictions.routes import paid_owned_report
+    p=paid_owned_report(prediction_id,user,db)
     log_event('report', 'pdf_downloaded', f'PDF downloaded for {p.exam} report', user=user, resource=p.id)
     if select_renderer(p):
         return StreamingResponse(

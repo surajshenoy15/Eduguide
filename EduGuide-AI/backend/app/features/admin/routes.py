@@ -29,7 +29,14 @@ def overview(db:Session=Depends(get_db),admin:User=Depends(admin_user)):
         AdmissionSource,AdmissionSource.id==AdmissionCutoff.source_id).where(
         AdmissionSource.status=='published',AdmissionSource.is_current.is_(True))) or 0
     published=db.scalar(select(func.count(Trend.id)).where(Trend.status=='published')) or 0
-    return {'predictions':total,'paid_reports':paid,'students':students,'cutoff_records':cutoffs, 'cutoff_records_label':'current reviewed records','revenue_inr':(db.scalar(select(func.sum(Payment.amount_paise)).where(Payment.status=='PAID')) or 0)/100,'published_trends':published,'note':'Revenue is gross collections in demo; fees/taxes/refunds are not deducted.'}
+    from app.core.pricing import price_inr
+    from app.core.security import has_permission
+    out={'predictions':total,'paid_reports':paid,'students':students,'cutoff_records':cutoffs,
+         'cutoff_records_label':'current reviewed records','published_trends':published,'price_inr':price_inr(db),'revenue_inr':None}
+    if has_permission(admin,'payments'):
+        out['revenue_inr']=(db.scalar(select(func.sum(Payment.amount_paise-Payment.refunded_paise)).where(Payment.status.in_(('PAID','REFUNDED')))) or 0)/100
+        out['refunded_inr']=(db.scalar(select(func.sum(Payment.refunded_paise))) or 0)/100
+    return out
 
 @router.get('/imports')
 def list_imports(db:Session=Depends(get_db),admin:User=Depends(admin_user)):
@@ -114,15 +121,6 @@ def disabled_legacy_publish(import_id:str,admin:User=Depends(admin_user)):
     # Keep it blocked to avoid turning arbitrary uploaded CSVs into official-looking data.
     raise HTTPException(410,'Legacy publication disabled. Use /admin/data/imports and the review workflow.')
 
-@router.get('/payments')
-def admin_payments(db:Session=Depends(get_db),admin:User=Depends(admin_user)):
-    rows=db.execute(select(Payment,User.email,User.id,Prediction.exam,Prediction.rank).join(User,Payment.user_id==User.id)
-                    .join(Prediction,Payment.prediction_id==Prediction.id,isouter=True)
-                    .order_by(Payment.created_at.desc()).limit(500)).all()
-    return [{'order_id':p.order_id,'email':email,'user_id':uid_,'prediction_id':p.prediction_id,'exam':exam,
-             'rank':str(rank) if rank is not None else None,'status':p.status,'amount_inr':p.amount_paise/100,
-             'provider_payment_id':p.cf_payment_id,'date':p.created_at.isoformat()} for p,email,uid_,exam,rank in rows]
-
 @router.get('/students')
 def admin_students(db:Session=Depends(get_db),admin:User=Depends(admin_user)):
     from app.core.models import ActivityLog
@@ -130,14 +128,14 @@ def admin_students(db:Session=Depends(get_db),admin:User=Depends(admin_user)):
     ids=[u.id for u in rows]
     reports=dict(db.execute(select(Prediction.user_id,func.count()).where(Prediction.user_id.in_(ids)).group_by(Prediction.user_id)).all()) if ids else {}
     paid=dict(db.execute(select(Payment.user_id,func.count()).where(Payment.user_id.in_(ids),Payment.status=='PAID').group_by(Payment.user_id)).all()) if ids else {}
-    spent=dict(db.execute(select(Payment.user_id,func.sum(Payment.amount_paise)).where(Payment.user_id.in_(ids),Payment.status=='PAID').group_by(Payment.user_id)).all()) if ids else {}
+    spent=dict(db.execute(select(Payment.user_id,func.sum(Payment.amount_paise-Payment.refunded_paise)).where(Payment.user_id.in_(ids),Payment.status=='PAID').group_by(Payment.user_id)).all()) if ids else {}
     seen=dict(db.execute(select(ActivityLog.actor_id,func.max(ActivityLog.created_at)).where(ActivityLog.actor_id.in_(ids)).group_by(ActivityLog.actor_id)).all()) if ids else {}
     return [{'id':u.id,'email':u.email,'joined':u.created_at.isoformat(),'predictions':reports.get(u.id,0),
-             'paid_reports':paid.get(u.id,0),'spent_inr':(spent.get(u.id) or 0)/100,
+             'paid_reports':paid.get(u.id,0),'spent_inr':(spent.get(u.id) or 0)/100,'is_active':u.is_active,
              'last_active':(seen.get(u.id) or u.created_at).isoformat()} for u in rows]
 
 @router.get('/audit-logs')
-def audit_logs(db:Session=Depends(get_db),admin:User=Depends(super_admin)):
+def audit_logs(db:Session=Depends(get_db),admin:User=Depends(admin_user)):
     return [{'action':a.action,'resource':a.resource,'details':a.details,'date':a.created_at.isoformat()} for a in db.scalars(select(AuditLog).order_by(AuditLog.created_at.desc()).limit(100)).all()]
 
 
@@ -150,3 +148,6 @@ router.include_router(admission_intelligence_router)
 
 from .logs import router as console_router
 router.include_router(console_router)
+
+from .console import router as super_admin_router
+router.include_router(super_admin_router)

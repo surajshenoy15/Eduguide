@@ -174,16 +174,18 @@ def priority_plan(prediction):
 
 # ---------- rendering ----------
 
-GREEN = colors.HexColor("#0a7f50")
-GREEN_DARK = colors.HexColor("#06603c")
-INK = colors.HexColor("#0f1f18")
-MUTED = colors.HexColor("#5e7065")
-LINE = colors.HexColor("#dce7df")
-SOFT = colors.HexColor("#f4f7f5")
+GREEN = colors.HexColor("#111111")
+GREEN_DARK = colors.HexColor("#000000")
+INK = colors.HexColor("#111111")
+MUTED = colors.HexColor("#5c5c5c")
+LINE = colors.HexColor("#d4d4d4")
+SOFT = colors.HexColor("#f5f5f5")
+# Black and white: the more solid the cell, the stronger the option. Prints well on any printer.
 BAND_COLORS = {
-    "Reach": (colors.HexColor("#9a3412"), colors.HexColor("#ffedd5")),
-    "Target": (colors.HexColor("#06603c"), colors.HexColor("#dcfce7")),
-    "Safer": (colors.HexColor("#1e40af"), colors.HexColor("#dbeafe")),
+    "Reach": (colors.HexColor("#111111"), colors.HexColor("#ffffff")),
+    "Target": (colors.HexColor("#111111"), colors.HexColor("#e4e4e4")),
+    "Safer": (colors.HexColor("#ffffff"), colors.HexColor("#1a1a1a")),
+    "Long shot": (colors.HexColor("#5c5c5c"), colors.HexColor("#ffffff")),
 }
 
 S = {
@@ -227,11 +229,11 @@ def _college_cell(o):
 def _cutoff_cells(o):
     last = f"{_rank(o['last_cutoff'])}" + (f" ({o['last_year']})" if o["last_year"] else "")
     est = _rank(o["estimate"]) if o["estimate"] is not None else "n/a"
-    return _p(last), _p(est if o["estimate"] is not None else '<font color="#5e7065">1 yr data</font>')
+    return _p(last), _p(est if o["estimate"] is not None else '<font color="#5c5c5c">1 yr data</font>')
 
 
-def _top_table(top):
-    header = [_p(t, "head") for t in ("#", "College", "Branch", "Last cutoff", "Est. cutoff", "Chance", "Your order")]
+def _top_table(top, own_list=False):
+    header = [_p(t, "head") for t in ("#", "College", "Branch", "Last cutoff", "Est. cutoff", "Chance", "Done" if own_list else "Your order")]
     rows = [header]
     for o in top:
         last, est = _cutoff_cells(o)
@@ -252,7 +254,7 @@ def _top_table(top):
         if i % 2 == 0:
             style.append(("BACKGROUND", (0, i), (4, i), SOFT))
         # an empty box to write the student's own order
-        style.append(("BOX", (6, i), (6, i), 0.8, colors.HexColor("#9fb5a8")))
+        style.append(("BOX", (6, i), (6, i), 0.8, colors.HexColor("#8a8a8a")))
     table.setStyle(TableStyle(style))
     return table
 
@@ -265,7 +267,7 @@ def _rest_table(rest):
         rows.append([_college_cell(o), _p(escape(o["branch"])), last, est, _badge(o["band"])])
     table = Table(rows, colWidths=[64 * mm, 56 * mm, 22 * mm, 19 * mm, 18 * mm], repeatRows=1)
     style = [
-        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#3f5047")),
+        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#4a4a4a")),
         ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
         ("TOPPADDING", (0, 0), (-1, -1), 4), ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
         ("LEFTPADDING", (0, 0), (-1, -1), 5), ("RIGHTPADDING", (0, 0), (-1, -1), 5),
@@ -309,7 +311,7 @@ def _summary(plan):
         fg, bg = BAND_COLORS[band]
         cells.append(Paragraph(
             f'<font size="15" color="{fg.hexval().replace("0x", "#")}"><b>{plan["counts"][band]}</b></font>'
-            f'<br/><font size="8" color="#3f5047"><b>{band}</b> · {text}</font>', S["body"]))
+            f'<br/><font size="8" color="{fg.hexval().replace("0x", "#")}"><b>{band}</b> · {text}</font>', S["body"]))
     table = Table([cells], colWidths=[60 * mm] * 3)
     style = [("TOPPADDING", (0, 0), (-1, -1), 8), ("BOTTOMPADDING", (0, 0), (-1, -1), 8),
              ("LEFTPADDING", (0, 0), (-1, -1), 10), ("BOX", (0, 0), (-1, -1), 0.6, LINE),
@@ -320,8 +322,15 @@ def _summary(plan):
     return table
 
 
-def portal_steps(exam):
+def portal_steps(exam, own_list=False):
     portal = "KEA option-entry portal" if exam == "KCET" else "COMEDK choice-filling portal"
+    if own_list:
+        return [
+            f"Enter these on the {portal} in this order, 1 first, and tick <b>Done</b> as you go.",
+            "You get the highest choice still open at your rank, so a stretch at the top never costs you a seat lower down. "
+            "Keep at least two <b>Safer</b> choices in the list.",
+            "Before you lock it, check the official seat matrix, fees and eligibility for your category.",
+        ]
     return [
         f"Enter these options on the {portal} in the priority order shown (1 first). "
         "Seats are allotted from the highest-placed option you qualify for, so an ambitious "
@@ -335,9 +344,34 @@ def portal_steps(exam):
     ]
 
 
-def render_priority_pdf(prediction):
+def describe_option(prediction, item) -> dict:
+    """One recommendation as the student sees it, the same on screen, in the PDF and in chat."""
+    cutoff, basis = option_cutoff(item)
+    college, campus = split_campus(item.get("college"))
+    return {
+        "code": item.get("college_code") or "", "college": college, "campus": campus, "city": item.get("city") or "",
+        "branch": nice_branch(item.get("branch")), "cutoff": cutoff, "basis": basis,
+        "last_cutoff": _decimal(item.get("closing_rank")), "last_year": item.get("year"),
+        "estimate": _decimal(item.get("experimental_estimate")),
+        # The priority plan leaves long shots out; a student may still add one to their own list.
+        "band": band_for(Decimal(str(prediction.rank)), cutoff) or "Long shot",
+    }
+
+
+def render_list_pdf(prediction, programme_ids):
+    """The student's own list, in their order."""
+    from app.features.predictions.shortlist import programme_catalogue
+
+    catalogue = programme_catalogue(prediction)
+    chosen = [{**describe_option(prediction, catalogue[i]), "priority": n} for n, i in enumerate(programme_ids, 1)]
+    plan = {"top": chosen, "rest": [], "total": len(chosen),
+            "counts": {band: sum(o["band"] == band for o in chosen) for band in QUOTA}}
+    return render_priority_pdf(prediction, plan=plan, own_list=True)
+
+
+def render_priority_pdf(prediction, plan=None, own_list=False):
     result = prediction.result or {}
-    plan = priority_plan(prediction)
+    plan = plan or priority_plan(prediction)
     exam = prediction.exam
     target_year = result.get("target_year") or result.get("forecast_target_year") or ""
     generated = datetime.now().strftime("%d %b %Y")
@@ -358,12 +392,12 @@ def render_priority_pdf(prediction):
         canvas.setFillColor(colors.white)
         canvas.setFont("Helvetica-Bold", 15)
         canvas.drawString(15 * mm, height - 13 * mm, "EduGuide")
-        canvas.setFillColor(colors.HexColor("#a7f3c9"))
+        canvas.setFillColor(colors.HexColor("#bdbdbd"))
         canvas.drawString(15 * mm + canvas.stringWidth("EduGuide ", "Helvetica-Bold", 15), height - 13 * mm, "AI")
         canvas.setFillColor(colors.white)
         canvas.setFont("Helvetica", 8.5)
         canvas.drawString(15 * mm, height - 19 * mm,
-                          f"{exam} College Priority Report · {target_year} Round {prediction.round_no}".strip())
+                          f"{exam} {'College List' if own_list else 'College Priority Report'} · {target_year} Round {prediction.round_no}".strip())
         canvas.drawRightString(width - 15 * mm, height - 13 * mm, f"Report {report_id}")
         canvas.drawRightString(width - 15 * mm, height - 19 * mm, f"Generated {generated}")
         canvas.setStrokeColor(LINE)
@@ -376,23 +410,25 @@ def render_priority_pdf(prediction):
         canvas.restoreState()
 
     story = [
-        _p(f"Your {exam} college priority list", "h1"),
-        _p("Ten options ranked in the order to enter them during counselling, balanced between "
+        _p(f"My {exam} college list" if own_list else f"Your {exam} college priority list", "h1"),
+        _p(f"{plan['total']} {'choice' if plan['total'] == 1 else 'choices'}, in the order you arranged them." if own_list else
+           "Ten options ranked in the order to enter them during counselling, balanced between "
            "ambitious, close-match and backup choices for your rank.", "muted"),
         Spacer(1, 8),
         _profile(prediction, result),
         Spacer(1, 8),
-        _summary(plan),
-        _p("Top 10 priority list", "h2"),
+        *([] if own_list else [_summary(plan)]),
+        _p("My choices, in order" if own_list else "Top 10 priority list", "h2"),
     ]
 
     if plan["top"]:
-        story.append(_top_table(plan["top"]))
+        story.append(_top_table(plan["top"], own_list))
         story.append(Spacer(1, 5))
         story.append(_p("<b>Reach</b>: closed slightly better than your rank, possible if cutoffs move. "
                         "<b>Target</b>: your rank is within about 8% of the cutoff. "
                         "<b>Safer</b>: cutoff comfortably beyond your rank. Est. cutoff is EduGuide's "
-                        "estimate from past years; <i>1 yr data</i> means only the last year was available.",
+                        "estimate from past years; <i>1 yr data</i> means only the last year was available."
+                        + (" <b>Long shot</b>: closed well before your rank." if any(o["band"] == "Long shot" for o in plan["top"]) else ""),
                         "muted"))
     else:
         story.append(_p("No programmes matched this rank, category, branch and location. Try widening "
@@ -400,7 +436,7 @@ def render_priority_pdf(prediction):
 
     story.append(KeepTogether([
         _p("How to use this list", "h2"),
-        *[Paragraph(step, S["bullet"], bulletText="•") for step in portal_steps(exam)],
+        *[Paragraph(step, S["bullet"], bulletText="•") for step in portal_steps(exam, own_list)],
     ]))
 
     if plan["rest"]:

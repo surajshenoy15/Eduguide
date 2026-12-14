@@ -151,7 +151,7 @@ def test_admin_cannot_use_student_shortlist(client):
     login = client.post('/api/v1/auth/admin/login', json={
         'email': 'root-test@example.com', 'password': 'StrongTestPassword123!'})
     assert login.status_code == 200
-    # The id is irrelevant: admin role is rejected before report lookup.
+    # A console sign-in is not a student sign-in, so this is refused before any lookup.
     r = client.put('/api/v1/predictions/any/shortlist', json={'programme_ids': []})
-    assert r.status_code == 403
-    client.post('/api/v1/auth/logout', json={})
+    assert r.status_code == 401
+    client.post('/api/v1/auth/admin/logout', json={})

@@ -25,7 +25,7 @@ def valid_consent(client, pred_id):
 
 
 def test_public_guide_and_draft_policies(client):
-    assert len(client.get('/api/v1/guide').json()['steps']) == 10
+    assert len(client.get('/api/v1/guide').json()['steps']) == 5
     assert len(client.get('/api/v1/guide/faqs').json()['faqs']) >= 4
     policy = client.get('/api/v1/legal/documents')
     assert policy.status_code == 200
@@ -66,7 +66,7 @@ def test_consent_cannot_be_forged_for_another_student(client):
 
 
 def test_admin_publish_needs_explicit_review(client):
-    assert client.post('/api/v1/admin/legal/documents', json={'kind': 'terms'}).status_code == 401
+    assert client.post('/api/v1/admin/legal/documents', json={'kind': 'terms'}).status_code == 404
     r = client.post('/api/v1/auth/admin/login', json={
         'email': 'root-test@example.com', 'password': 'StrongTestPassword123!'})
     assert r.status_code == 200
