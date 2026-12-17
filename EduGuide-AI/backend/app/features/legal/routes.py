@@ -42,7 +42,8 @@ def current_documents(db: Session):
 
 def public_document(document: LegalDocument):
     return {'id': document.id, 'kind': document.kind, 'version': document.version,
-            'title': document.title, 'content': document.content, 'status': document.status,
+            'title': document.title, 'status': document.status,
+            'content': document.content.replace('{support_email}', settings.support_email or settings.brevo_sender_email),
             'content_hash': document.content_hash}
 
 

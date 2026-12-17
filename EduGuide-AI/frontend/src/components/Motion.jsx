@@ -15,7 +15,7 @@ export function BrandLoader({label, small = false}) {
 }
 
 /** Full-screen brand splash shown until `ready`, then fades out. */
-export function Splash({ready, label = 'Loading EduGuide'}) {
+export function Splash({ready, label = 'Loading Namma College'}) {
   const [gone, setGone] = useState(false)
   useEffect(() => { if (ready) { const t = setTimeout(() => setGone(true), 420); return () => clearTimeout(t) } }, [ready])
   if (gone) return null

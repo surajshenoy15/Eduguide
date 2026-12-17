@@ -71,7 +71,7 @@ ROLE_DEFAULTS = {
 _ROUTE_PERMISSIONS = (
     ('/admin/overview', None), ('/admin/me', None),
     ('/admin/payments', 'payments'), ('/admin/students', 'students'), ('/admin/pricing', 'pricing'),
-    ('/admin/logs', 'logs'), ('/admin/audit-logs', 'logs'), ('/admin/system', 'system'), ('/admin/trends', 'research'),
+    ('/admin/logs', 'logs'), ('/admin/career-clicks', 'students'), ('/admin/audit-logs', 'logs'), ('/admin/system', 'system'), ('/admin/trends', 'research'),
 )
 
 

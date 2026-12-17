@@ -548,3 +548,37 @@ def career_roadmap(
 
     except RedisError:
         raise HTTPException(503, "Career evidence unavailable")
+
+
+from fastapi import Request, Response
+
+
+class OutboundClick(BaseModel):
+    kind: Literal["job", "internship", "news", "research", "roadmap"]
+    title: str = Field(max_length=300)
+    provider: str = Field(default="", max_length=150)
+    url: str = Field(max_length=1000, pattern=r"^https?://")
+    domain: str = Field(default="", max_length=100)
+    stage: str = Field(default="", max_length=40)
+    location: str = Field(default="", max_length=150)
+
+
+@router.post("/career/opened", status_code=204)
+def record_opened(body: OutboundClick, request: Request, db: Session = Depends(get_db)):
+    """A visitor opened a job, internship, paper or news link. Recorded for the console; nothing is returned."""
+    from app.core.activity import log_event
+    from app.core.client_net import client_ip
+    from app.core.otp_store import throttle
+    from app.core import sessions
+    if not throttle("opened:" + (client_ip(request) or "unknown"), 120, 3600):
+        return Response(status_code=204)
+    user = None
+    try:
+        user, _ = sessions.load(db, request, sessions.STUDENT)
+    except HTTPException:
+        pass
+    verb = {"job": "applied link", "internship": "applied link", "research": "paper", "news": "news", "roadmap": "roadmap source"}[body.kind]
+    log_event("outbound", f"opened_{body.kind}", f"Opened {verb}: {body.title[:120]}" + (f" · {body.provider}" if body.provider else ""),
+              user=user, resource=body.url[:250], details=body.model_dump())
+    return Response(status_code=204)
+

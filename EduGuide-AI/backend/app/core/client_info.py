@@ -75,5 +75,5 @@ def locate(ip: str) -> str | None:
 def wants_location(category: str, actor_role: str | None) -> bool:
     """Visitors' addresses are only looked up where the audit trail needs a place."""
     mode = get_settings().geoip_lookup
-    return mode == "all" or (mode == "staff" and (category in ("auth", "payment", "admin")
+    return mode == "all" or (mode == "staff" and (category in ("auth", "payment", "admin", "outbound")
                                                   or actor_role in ("super_admin", "admin", "data_admin")))

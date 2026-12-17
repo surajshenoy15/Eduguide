@@ -89,7 +89,7 @@ def verify_otp(body: VerifyInput, request: Request, response: Response, db: Sess
     user = db.scalar(select(User).where(User.email == email, User.role == 'student'))
     if user and not user.is_active:
         log_event('auth', 'blocked_sign_in', f'Blocked student {email} tried to sign in', level='warning', user=user)
-        raise HTTPException(403, 'This account is blocked. Contact EduGuide support.')
+        raise HTTPException(403, 'This account is blocked. Contact Namma College support.')
     created = not user
     if not user:
         user = User(email=email, role='student')

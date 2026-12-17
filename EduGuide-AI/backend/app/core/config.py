@@ -16,7 +16,7 @@ ENV_FILES = () if os.environ.get('EDUGUIDE_IGNORE_DOTENV') == '1' else (
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=ENV_FILES or None, env_file_encoding='utf-8', extra='ignore')
     environment: str = 'demo'  # demo | production
-    app_name: str = 'EduGuide AI'
+    app_name: str = 'Namma College'
 
     admission_mode: str = 'legacy'
     # College Intelligence (category/branch lists, predictions) in demo mode. Production stays
@@ -40,12 +40,13 @@ class Settings(BaseSettings):
     otp_pepper: str = 'CHANGE_ME_OTP_PEPPER_BEFORE_PRODUCTION'
     demo_otp_code: str = '123456'
     admin_email: str = 'admin@eduguide.example.com'
+    support_email: str = ''  # shown in the Terms and Privacy Policy
     admin_password: str = 'ChangeMe123!'
     brevo_api_key: str = ''
     email_delivery: str = 'auto'  # auto | brevo | simulated
     activity_log_retention_days: int = 90
     brevo_sender_email: str = 'support@example.com'
-    brevo_sender_name: str = 'EduGuide AI'
+    brevo_sender_name: str = 'Namma College'
     cashfree_client_id: str = ''
     cashfree_client_secret: str = ''
     cashfree_environment: str = 'sandbox'
@@ -71,7 +72,8 @@ class Settings(BaseSettings):
     adzuna_app_id: str = ''
     adzuna_app_key: str = ''
     career_inline_refresh: bool = True
-    career_refresh_hours: int = 6
+    career_refresh_hours: int = 6       # skill sample and AI roadmaps
+    career_refresh_minutes: int = 5    # new jobs, internships, news and papers
 
     @property
     def secure_cookies(self):

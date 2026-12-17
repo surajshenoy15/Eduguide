@@ -4,7 +4,8 @@ from .database import SessionLocal, Base, engine
 from .models import User, Cutoff, DataImport, Trend, LegalDocument
 from .security import hash_password
 import hashlib
-from app.features.legal.content import TERMS_DRAFT, PRIVACY_DRAFT
+from app.features.legal.content import TERMS_DRAFT, PRIVACY_DRAFT, TERMS, PRIVACY, POLICY_VERSION
+from datetime import datetime, timezone
 
 settings=get_settings()
 
@@ -18,6 +19,7 @@ def bootstrap():
         if not admin:
             admin=User(email=settings.admin_email.lower(),role='super_admin',password_hash=hash_password(settings.admin_password))
             db.add(admin);db.commit();db.refresh(admin)
+        publish_policies(db, admin)
         if settings.demo:
             for kind, title, content in (
                 ('terms', 'Terms of Service — development draft', TERMS_DRAFT),
@@ -58,3 +60,21 @@ def bootstrap():
             for tech,summary,branches in demo_trends:
                 db.add(Trend(technology=tech,summary=summary,branches=branches,source_url='https://example.com/demo-not-a-source',evidence_date='DEMO',status='published',is_demo=True))
             db.commit()
+
+
+def publish_policies(db, admin):
+    """Publish the current Terms and Privacy Policy once; older versions are kept as 'superseded'."""
+    from .models import AuditLog
+    now = datetime.now(timezone.utc)
+    for kind, title, content in (('terms', 'Terms of Service', TERMS), ('privacy', 'Privacy Policy', PRIVACY)):
+        if db.scalar(select(LegalDocument.id).where(LegalDocument.kind == kind, LegalDocument.version == POLICY_VERSION)):
+            continue
+        for old in db.scalars(select(LegalDocument).where(LegalDocument.kind == kind, LegalDocument.status == 'published')).all():
+            old.status = 'superseded'
+        doc = LegalDocument(kind=kind, version=POLICY_VERSION, title=title, content=content,
+                            content_hash=hashlib.sha256(content.encode()).hexdigest(), status='published',
+                            published_at=now, effective_at=now, approved_by=admin.id)
+        db.add(doc); db.flush()
+        db.add(AuditLog(actor_id=admin.id, action='legal_document_published', resource=doc.id,
+                        details={'kind': kind, 'version': POLICY_VERSION, 'hash': doc.content_hash, 'approval_note': 'Published at deploy'}))
+    db.commit()

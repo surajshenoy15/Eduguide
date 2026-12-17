@@ -92,7 +92,7 @@ def verify(scope, document_hash):
             follow_redirects=False,
             trust_env=False,
             headers={
-                "User-Agent": "EduGuide-Source-Verification/1.0",
+                "User-Agent": "NammaCollege-Source-Verification/1.0",
                 "Accept": "application/pdf",
                 "Accept-Encoding": "identity"
             }

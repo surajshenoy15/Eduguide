@@ -24,7 +24,7 @@ export function toSeat(item) {
     campus: d.campus || '', city: d.city || item.city || '', branch: d.branch || item.branch || '',
     last: d.last_cutoff ?? item.closing_rank ?? null, year: d.last_year ?? item.year ?? null, round: item.round || '',
     facts: d.facts || {}, preference: item.preference || null,
-    estimate: d.estimate ?? null, cutoff: d.cutoff ?? null, band: GROUPS.includes(d.band) ? d.band : 'Reach',
+    estimate: d.estimate ?? null, low: item.estimate_low ?? null, high: item.estimate_high ?? null, cutoff: d.cutoff ?? null, band: GROUPS.includes(d.band) ? d.band : 'Reach',
     history: (item.historical_observations || []).map(h => ({year: h.year, round: h.round, rank: h.closing_rank}))
       .sort((a, b) => b.year - a.year || b.round - a.round),
   }
@@ -37,17 +37,26 @@ export const inGroup = (seats, band) => seats.filter(s => s.band === band)
 const norm = v => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '')
 const SMALL = new Set(['OF', 'AND', 'THE', 'FOR', 'IN', 'AT'])
 /** Match a name, code, city, branch or short name such as RVCE. */
+const acronyms = text => {
+  const words = String(text || '').toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean)
+  return [words, words.filter(w => !SMALL.has(w))].flatMap(list => [list.map(w => w[0]).join(''), list.map((w, i) => (i === 0 ? w : w[0])).join('')])
+}
+/** Every word of the search must match: "BMS AIML", "rvce cse", "E048", "mysore ece" all work. */
 export function matches(seat, query) {
   const q = norm(query)
   if (!q) return true
-  if ([seat.college, seat.campus, seat.code, seat.branch, seat.city].some(f => norm(f).includes(q))) return true
-  const words = seat.college.toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean)
-  return [words, words.filter(w => !SMALL.has(w))].some(list => list.map(w => w[0]).join('').startsWith(q)
-    || list.map((w, i) => (i === 0 ? w : w[0])).join('').startsWith(q))
+  const fields = [seat.college, seat.campus, seat.code, seat.branch, seat.city].map(norm)
+  if (fields.some(f => f.includes(q))) return true
+  const shortCollege = acronyms(seat.college), shortBranch = acronyms(seat.branch)
+  return String(query).split(/\s+/).map(norm).filter(Boolean).every(w =>
+    fields.some(f => f.includes(w)) || shortCollege.some(a => a.startsWith(w)) || shortBranch.some(a => a.includes(w)))
 }
 
 export const rupee = n => '₹' + Number(n).toLocaleString('en-IN')
 export const lakh = n => '₹' + (Number(n) / 100000).toFixed(2).replace(/\.?0+$/, '') + ' lakh'
+
+/** "10,500 to 15,800", or nothing when the report was made before ranges existed. */
+export const range = s => (s.low != null && s.high != null ? `${fmt(s.low)} to ${fmt(s.high)}` : '')
 
 export const placeOf = seat => [seat.code && 'Code ' + seat.code, seat.campus, seat.city].filter(Boolean).join(' · ')
 

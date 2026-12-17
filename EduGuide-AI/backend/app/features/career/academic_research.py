@@ -11,7 +11,7 @@ from urllib.parse import urlencode, quote
 from urllib.error import HTTPError
 
 RESEARCH_TTL = 172800
-RESEARCH_INTERVAL = 43200
+RESEARCH_INTERVAL = 300   # look for new papers every 5 minutes
 
 TOPICS = (
     ("computing",
@@ -137,7 +137,7 @@ def collect_research(source, request, item):
             "from-pub-date:" + start.isoformat()
             + ",until-pub-date:" + today.isoformat()
         ),
-        "rows": 40
+        "rows": 80
     }
 
     raw = fetch(

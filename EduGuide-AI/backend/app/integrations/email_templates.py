@@ -1,43 +1,98 @@
-"""Branded transactional emails sent through Brevo."""
+"""Branded transactional emails sent through Brevo.
+
+One layout for every email: plain black and white, tables only (works in Gmail, Outlook and Apple Mail),
+a hidden preview line, and a footer that says why the email was sent."""
 from html import escape
+from urllib.parse import urlparse
+
+from app.core.config import get_settings
+
+INK, MUTED, LINE, SOFT = "#111111", "#5c5c5c", "#e6e6e6", "#f5f5f5"
+FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Roboto,Arial,sans-serif"
 
 
-def _layout(title: str, body_html: str) -> str:
-    return f"""<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;background:#f4f4f4;font-family:Inter,Segoe UI,Arial,sans-serif;color:#111111">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f4;padding:32px 12px">
-<tr><td align="center">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border:1px solid #dcdcdc;border-radius:16px;overflow:hidden">
-<tr><td style="background:#111111;padding:20px 28px;color:#ffffff;font-size:20px;font-weight:800;letter-spacing:-.02em">EduGuide <span style="color:#bdbdbd">AI</span></td></tr>
-<tr><td style="padding:28px">
-<h1 style="margin:0 0 14px;font-size:22px;line-height:1.3">{escape(title)}</h1>
-{body_html}
+def _site() -> str:
+    return get_settings().frontend_url.rstrip("/")
+
+
+def _layout(title: str, body_html: str, *, preview: str, reason: str) -> str:
+    site = _site()
+    return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light only"><title>{escape(title)}</title></head>
+<body style="margin:0;padding:0;background:{SOFT};font-family:{FONT};color:{INK};-webkit-font-smoothing:antialiased">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0">{escape(preview)}&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:{SOFT}"><tr><td align="center" style="padding:32px 14px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px">
+<tr><td style="padding:0 4px 18px">
+  <table role="presentation" cellpadding="0" cellspacing="0"><tr>
+    <td style="width:30px;height:30px;background:{INK};border-radius:8px;color:#ffffff;font-size:14px;font-weight:800;text-align:center;vertical-align:middle">N</td>
+    <td style="padding-left:10px;font-size:17px;font-weight:700;letter-spacing:-.01em;color:{INK}">Namma <span style="color:#8a8a8a">College</span></td>
+  </tr></table>
 </td></tr>
-<tr><td style="padding:18px 28px;border-top:1px solid #ebebeb;color:#6b6b6b;font-size:12px;line-height:1.6">
-EduGuide provides historical admission guidance, not guaranteed admission or official seat allotment.
-Always verify with KEA / COMEDK.</td></tr>
+<tr><td style="background:#ffffff;border:1px solid {LINE};border-radius:16px;padding:32px 32px 28px">
+  <h1 style="margin:0 0 12px;font-size:22px;line-height:1.3;font-weight:700;letter-spacing:-.01em;color:{INK}">{escape(title)}</h1>
+  {body_html}
+</td></tr>
+<tr><td style="padding:20px 6px 0;font-size:12px;line-height:1.6;color:#7a7a7a">
+  {escape(reason)}<br>
+  Namma College gives estimates from past closing ranks, not guaranteed admission. Only KEA and COMEDK allot seats.<br>
+  <a href="{site}/legal/terms" style="color:#7a7a7a;text-decoration:underline">Terms</a> &nbsp;·&nbsp;
+  <a href="{site}/legal/privacy" style="color:#7a7a7a;text-decoration:underline">Privacy</a> &nbsp;·&nbsp;
+  <a href="{site}" style="color:#7a7a7a;text-decoration:underline">{escape(urlparse(site).netloc or site)}</a>
+</td></tr>
 </table></td></tr></table></body></html>"""
 
 
+def _p(text: str, *, size: int = 15, color: str = "#333333", margin: str = "0 0 16px") -> str:
+    return f'<p style="margin:{margin};font-size:{size}px;line-height:1.6;color:{color}">{text}</p>'
+
+
+def _button(url: str, label: str, *, ghost: bool = False) -> str:
+    style = (f"background:#ffffff;color:{INK};border:1px solid {INK}" if ghost else f"background:{INK};color:#ffffff;border:1px solid {INK}")
+    return (f'<a href="{escape(url, quote=True)}" style="display:inline-block;{style};text-decoration:none;font-weight:600;'
+            f'font-size:14px;line-height:1;padding:13px 20px;border-radius:999px">{escape(label)}</a>')
+
+
+def _label(text: str) -> str:
+    return (f'<p style="margin:24px 0 8px;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;'
+            f'color:{MUTED}">{escape(text)}</p>')
+
+
+# ---------------------------------------------------------------- sign-in code
+
 def otp_email(code: str) -> tuple[str, str, str]:
-    subject = f"{code} is your EduGuide verification code"
-    html = _layout("Verify your email", f"""
-<p style="margin:0 0 18px;font-size:15px;line-height:1.6;color:#3d3d3d">Use this code to continue on EduGuide. It expires in 5 minutes.</p>
-<div style="font-size:32px;font-weight:800;letter-spacing:10px;text-align:center;background:#f0f0f0;color:#111111;border-radius:12px;padding:18px 0;margin:0 0 18px">{escape(code)}</div>
-<p style="margin:0;font-size:13px;color:#6b6b6b">If you didn't request this code, you can safely ignore this email.</p>""")
-    text = f"Your EduGuide verification code is {code}. It expires in 5 minutes. If you didn't request it, ignore this email."
+    code = str(code)
+    spaced = " ".join(code)
+    copy_url = f"{_site()}/code#{code}"          # the part after # never reaches any server
+    subject = f"{code} is your Namma College sign-in code"
+    html = _layout("Your sign-in code", f"""
+{_p("Enter this code on Namma College to continue. It works once and expires in <b>5 minutes</b>.")}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:4px 0 18px"><tr>
+<td align="center" style="background:{SOFT};border:1px solid {LINE};border-radius:14px;padding:22px 12px">
+  <div style="font-family:'SF Mono',Menlo,Consolas,monospace;font-size:34px;font-weight:700;letter-spacing:8px;color:{INK};-webkit-user-select:all;user-select:all">{escape(spaced)}</div>
+  <div style="margin-top:16px">{_button(copy_url, "Copy code")}</div>
+</td></tr></table>
+{_p("On a phone you can also press and hold the code to copy it.", size=13, color=MUTED)}
+{_p("Didn't ask for this? You can ignore this email. Nobody can sign in without the code, and we will never ask you for it by phone or chat.", size=13, color=MUTED, margin="0")}""",
+        preview=f"{code} is your code. It expires in 5 minutes.",
+        reason="You received this because someone entered this email address to sign in to Namma College.")
+    text = (f"Your Namma College sign-in code is {code}\n\nIt works once and expires in 5 minutes.\n"
+            f"Copy it: {copy_url}\n\nDidn't ask for this? Ignore this email. We will never ask you for the code.")
     return subject, html, text
 
 
+# ---------------------------------------------------------------- report ready
+
 BAND_STYLE = {
-    "Reach": ("#111111", "#ffffff;border:1px solid #111111"),
-    "Target": ("#111111", "#e4e4e4"),
-    "Safer": ("#ffffff", "#1a1a1a"),
+    "Safer": ("#ffffff", INK, INK),
+    "Target": (INK, "#e9e9e9", "#e9e9e9"),
+    "Reach": (INK, "#ffffff", INK),
 }
 
 
 def _chip(band: str) -> str:
-    fg, bg = BAND_STYLE.get(band, ("#3d3d3d", "#ebebeb"))
-    return (f'<span style="display:inline-block;background:{bg};color:{fg};font-size:11px;font-weight:700;'
+    fg, bg, border = BAND_STYLE.get(band, ("#3d3d3d", "#ebebeb", "#ebebeb"))
+    return (f'<span style="display:inline-block;background:{bg};color:{fg};border:1px solid {border};font-size:11px;font-weight:700;'
             f'padding:3px 9px;border-radius:999px">{escape(band)}</span>')
 
 
@@ -47,73 +102,80 @@ def report_ready_email(report_url: str, prediction, top: list[dict] | None = Non
     rank = getattr(prediction, "rank", None)
     category = str(getattr(prediction, "category", "") or "")
     round_no = getattr(prediction, "round_no", None)
-    profile = " · ".join(x for x in (
-        exam, f"Rank {int(rank):,}" if rank else "", category, f"Round {round_no}" if round_no else ""
-    ) if x)
+    facts = [(k, v) for k, v in (("Exam", exam), ("Rank", f"{int(rank):,}" if rank else ""),
+                                 ("Category", category), ("Round", f"Round {round_no}" if round_no else "")) if v]
+    profile = " · ".join(v if k != "Rank" else f"Rank {v}" for k, v in facts)
+    facts_html = "".join(
+        f'<td style="padding:12px 14px;border-right:1px solid {LINE}"><div style="font-size:11px;color:{MUTED}">{escape(k)}</div>'
+        f'<div style="font-size:15px;font-weight:700;color:{INK};margin-top:2px">{escape(v)}</div></td>' for k, v in facts)
 
     picks = ""
     if top:
         rows = "".join(f"""
 <tr>
-<td style="padding:11px 0;border-bottom:1px solid #ebebeb;width:28px;vertical-align:top;font-size:14px;font-weight:800;color:#111111">{o['priority']}</td>
-<td style="padding:11px 8px 11px 0;border-bottom:1px solid #ebebeb;vertical-align:top">
-<div style="font-size:14px;font-weight:700;color:#111111;line-height:1.35">{escape(o['college'])}</div>
-<div style="font-size:12px;color:#5c5c5c;line-height:1.45;margin-top:2px">{escape(o['branch'])}{' · ' + escape(o['code']) if o.get('code') else ''}</div>
+<td style="padding:12px 0;border-top:1px solid {LINE};width:30px;vertical-align:top;font-size:14px;font-weight:700;color:{INK}">{o['priority']}</td>
+<td style="padding:12px 10px 12px 0;border-top:1px solid {LINE};vertical-align:top">
+<div style="font-size:14px;font-weight:600;color:{INK};line-height:1.4">{escape(o['college'])}</div>
+<div style="font-size:12.5px;color:{MUTED};line-height:1.45;margin-top:2px">{escape(o['branch'])}{' · ' + escape(o['code']) if o.get('code') else ''}</div>
 </td>
-<td style="padding:11px 0;border-bottom:1px solid #ebebeb;vertical-align:top;text-align:right;white-space:nowrap">{_chip(o['band'])}</td>
+<td style="padding:12px 0;border-top:1px solid {LINE};vertical-align:top;text-align:right;white-space:nowrap">{_chip(o['band'])}</td>
 </tr>""" for o in top[:3])
-        picks = f"""
-<p style="margin:22px 0 4px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#5c5c5c">Your first three priorities</p>
+        picks = f"""{_label("Your first three choices")}
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0">{rows}</table>
-<p style="margin:10px 0 0;font-size:12px;color:#6b6b6b">The full top-10 list, with a column to write your own order, is in the attached PDF.</p>"""
+{_p("The full top 10, with space to write your own order, is in the attached PDF.", size=13, color=MUTED, margin="8px 0 0")}"""
 
+    portal = "KEA option entry" if exam == "KCET" else "COMEDK choice filling" if exam == "COMEDK" else "official counselling"
     steps = "".join(
-        f'<tr><td style="padding:4px 10px 4px 0;vertical-align:top;color:#111111;font-weight:800;font-size:13px">{i}.</td>'
-        f'<td style="padding:4px 0;font-size:13px;line-height:1.55;color:#3d3d3d">{step}</td></tr>'
+        f'<tr><td style="padding:5px 12px 5px 0;vertical-align:top;font-size:13px;font-weight:700;color:{INK}">{i}</td>'
+        f'<td style="padding:5px 0;font-size:14px;line-height:1.55;color:#333333">{step}</td></tr>'
         for i, step in enumerate((
-            "Open the attached PDF and review your top-10 priority list.",
-            "Reorder it if you like, keeping at least two <b>Safer</b> options.",
-            f"Enter the options in that order on the {'KEA option-entry' if exam == 'KCET' else 'COMEDK choice-filling'} portal before the deadline.",
+            "Open the PDF and check the order. Move colleges up or down to suit you.",
+            "Keep at least two <b>Safer</b> colleges near the end of your list.",
+            f"Enter your choices in that order on the {portal} portal before the deadline.",
         ), 1))
 
-    subject = f"Your {exam} college priority report is ready" if exam else "Your EduGuide college report is ready"
-    html = _layout("Your college priority report is ready", f"""
-<p style="margin:0 0 6px;font-size:15px;line-height:1.6;color:#3d3d3d">Your personalised report is attached as a PDF.
-It ranks ten colleges in the order to enter them during counselling.</p>
-<p style="margin:0;font-size:13px;color:#5c5c5c"><b style="color:#111111">{escape(profile)}</b></p>
+    subject = f"Your {exam} college report is ready" if exam else "Your Namma College report is ready"
+    html = _layout("Your college report is ready", f"""
+{_p("Here is your report, attached as a PDF. It lists the colleges your rank can reach, in a sensible order for option entry.")}
+<table role="presentation" cellpadding="0" cellspacing="0" style="border:1px solid {LINE};border-radius:12px;border-collapse:separate;overflow:hidden"><tr>{facts_html}</tr></table>
 {picks}
-<p style="margin:24px 0 8px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#5c5c5c">Next steps</p>
+{_label("What to do next")}
 <table role="presentation" cellpadding="0" cellspacing="0">{steps}</table>
-<p style="margin:24px 0 10px"><a href="{escape(report_url, quote=True)}" style="display:inline-block;background:#111111;color:#ffffff;text-decoration:none;font-weight:700;font-size:14px;padding:13px 22px;border-radius:10px">View report online</a></p>
-<p style="margin:0;font-size:12px;color:#6b6b6b">You can reopen it free from <b>My reports</b> after signing in with this email.</p>""")
+<div style="margin:26px 0 10px">{_button(report_url, "Open my report")}</div>
+{_p("You can open it again any time from <b>My reports</b>, signed in with this email.", size=13, color=MUTED, margin="0")}""",
+        preview=f"{profile}. Your top choices and the full PDF are inside." if profile else "Your top choices and the full PDF are inside.",
+        reason="You received this because you bought a college report on Namma College.")
 
-    lines = [f"Your EduGuide {exam} college priority report is attached as a PDF.", profile, ""]
+    lines = [f"Your Namma College {exam} college report is attached as a PDF.", profile, ""]
     for o in (top or [])[:3]:
         lines.append(f"{o['priority']}. {o['college']} - {o['branch']} ({o['band']})")
-    lines += ["", f"View it online: {report_url}"]
+    lines += ["", f"Open it online: {report_url}"]
     return subject, html, "\n".join(lines)
 
 
-def _button(url: str, label: str) -> str:
-    return (f'<p style="margin:22px 0 14px"><a href="{escape(url, quote=True)}" style="display:inline-block;background:#111111;color:#ffffff;'
-            f'text-decoration:none;font-weight:700;font-size:14px;padding:13px 22px;border-radius:10px">{escape(label)}</a></p>')
-
+# ---------------------------------------------------------------- staff and refunds
 
 def staff_invite_email(link: str, name: str | None, role: str, hours: int) -> tuple[str, str, str]:
     label = "a super admin" if role == "super_admin" else "an admin"
-    subject = "Set up your EduGuide staff account"
+    subject = "Set up your Namma College staff account"
     html = _layout("Set up your staff account", f"""
-<p style="margin:0 0 10px;font-size:15px;line-height:1.6;color:#3d3d3d">Hello{' ' + escape(name) if name else ''}, you've been added to the EduGuide console as {label}.
-Choose a password to sign in.</p>{_button(link, "Choose a password")}
-<p style="margin:0;font-size:13px;color:#6b6b6b">The link works once and expires in {hours} hours. If you weren't expecting this, ignore this email.</p>""")
-    return subject, html, f"You've been added to the EduGuide console as {label}. Choose a password (works once, expires in {hours} hours): {link}"
+{_p(f"Hello{' ' + escape(name) if name else ''}, you've been added to the Namma College console as <b>{label}</b>. Choose a password to sign in.")}
+<div style="margin:6px 0 18px">{_button(link, "Choose a password")}</div>
+{_p(f"The link works once and expires in {hours} hours. If you weren't expecting this, ignore this email.", size=13, color=MUTED, margin="0")}""",
+        preview=f"You've been added as {label}. The link expires in {hours} hours.",
+        reason="You received this because a Namma College super admin added you to the staff console.")
+    return subject, html, f"You've been added to the Namma College console as {label}. Choose a password (works once, expires in {hours} hours): {link}"
 
 
 def refund_email(amount_inr: float, order_id: str, method: str | None) -> tuple[str, str, str]:
     subject = f"Your refund of Rs {amount_inr:g} is on its way"
     where = f"the {method} account you paid from" if method else "the account you paid from"
     html = _layout("Your refund is on its way", f"""
-<p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:#3d3d3d">We've refunded <b>Rs {amount_inr:g}</b> to {escape(where)}.
-Banks usually show it within 5 to 7 working days.</p>
-<p style="margin:0;font-size:13px;color:#6b6b6b">Order {escape(order_id)}</p>""")
+{_p(f"We've refunded <b>Rs {amount_inr:g}</b> to {escape(where)}. Banks usually show it within <b>5 to 7 working days</b>.")}
+<table role="presentation" cellpadding="0" cellspacing="0" style="background:{SOFT};border-radius:12px;width:100%"><tr>
+<td style="padding:14px 16px;font-size:13px;color:{MUTED}">Order reference<div style="font-size:15px;font-weight:700;color:{INK};margin-top:2px;font-family:'SF Mono',Menlo,Consolas,monospace">{escape(order_id)}</div></td>
+</tr></table>
+{_p("Keep this reference if you need to ask your bank about the refund.", size=13, color=MUTED, margin="16px 0 0")}""",
+        preview=f"Rs {amount_inr:g} back to your account in 5 to 7 working days.",
+        reason="You received this because a payment you made on Namma College was refunded.")
     return subject, html, f"We've refunded Rs {amount_inr:g} to {where}. Banks usually show it within 5 to 7 working days. Order {order_id}."

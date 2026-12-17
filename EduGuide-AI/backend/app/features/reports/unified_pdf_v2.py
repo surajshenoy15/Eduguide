@@ -38,7 +38,7 @@ def render_unified_pdf(prediction):
         leftMargin=42,
         topMargin=48,
         bottomMargin=52,
-        title="EduGuide AI - Experimental Student Report"
+        title="Namma College - Experimental Student Report"
     )
 
     styles = getSampleStyleSheet()
@@ -79,7 +79,7 @@ def render_unified_pdf(prediction):
 
     story.extend([
         paragraph(
-            "EduGuide AI",
+            "Namma College",
             styles["Title"]
         ),
         paragraph(

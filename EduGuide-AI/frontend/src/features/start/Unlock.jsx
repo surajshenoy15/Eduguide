@@ -2,6 +2,7 @@
 import React, {useEffect, useState} from 'react'
 import {Link, Navigate, useNavigate, useParams, useSearchParams} from 'react-router-dom'
 import {Check, ChevronLeft, LockKeyhole} from 'lucide-react'
+import LoadingScreen from '../../components/LoadingScreen'
 import {Button, Header, Loader, useAuth} from '../../components/UI'
 import {api, formatRank} from '../../lib/api'
 import {priceLabel, useConfig} from '../../lib/config'
@@ -22,8 +23,8 @@ function SignIn({email, setEmail, stage, code, setCode, demoCode, onChangeEmail}
   </div>
   return <div className="un-field">
     <label htmlFor="un-code">Code sent to {email}</label>
-    <input id="un-code" className="input un-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} autoFocus value={code}
-      onChange={e => setCode(e.target.value.replace(/\D/g, ''))}/>
+    <input id="un-code" className="input un-code" inputMode="numeric" autoComplete="one-time-code" autoFocus value={code}
+      onChange={e => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}/>
     <small>{demoCode && <>Test code: <button type="button" className="un-link" onClick={() => setCode(demoCode)}>{demoCode}</button>. </>}
       <button type="button" className="un-link" onClick={onChangeEmail}>Change email</button></small>
   </div>
@@ -105,17 +106,17 @@ export default function Unlock() {
         {ready && !simulated && <div className="un-field">
           <label htmlFor="un-phone">Mobile number</label>
           <input id="un-phone" className="input" inputMode="numeric" autoComplete="tel-national" maxLength={10} placeholder="10 digits" value={phone}
-            onChange={e => setPhone(e.target.value.replace(/\D/g, ''))}/></div>}
+            onChange={e => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}/></div>}
         {ready && <label className="un-agree">
           <input type="checkbox" checked={agreed} onChange={e => { setAgreed(e.target.checked); setError('') }}/>
           <span>I agree to the <Link to="/legal/terms" target="_blank">Terms</Link> and <Link to="/legal/privacy" target="_blank">Privacy Notice</Link>, and
             I understand this is guidance, <Link to="/legal/disclaimer" target="_blank">not a guaranteed seat</Link>.</span></label>}
         {error && <p className="sf-alert" role="alert">{error}</p>}
-        <Button type="submit" size="lg" className="un-go" loading={busy}>
+        <Button type="submit" size="lg" className="un-go" loading={busy} disabled={ready && !agreed} title={ready && !agreed ? 'Tick the box above to continue' : undefined}>
           {user ? `Pay ${price} and open` : stage === 'email' ? 'Email me a code' : `Verify and pay ${price}`}</Button>
         <p className="un-safe"><LockKeyhole size={14} aria-hidden="true"/>{simulated ? `${price}, once. Test mode: no money is taken.` : `${price}, once. Paid securely through Cashfree: UPI, cards or netbanking.`}</p>
     </form>
-  </main></>
+  </main>{busy && ready && <LoadingScreen title="Opening your report" steps={['Confirming your payment', 'Working out expected cutoffs', 'Grouping into Safer, Target and Reach', 'Almost there']} every={2200}/>}</>
 }
 
 export function PaymentReturn() {

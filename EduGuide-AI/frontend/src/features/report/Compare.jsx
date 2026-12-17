@@ -2,7 +2,7 @@
 import React from 'react'
 import {MessageCircle, X} from 'lucide-react'
 import {askAssistant} from '../../lib/assistant'
-import {ASK_COMPARE, GROUP_COPY, against, compareContext, fmt, lakh, rupee} from './shared'
+import {ASK_COMPARE, GROUP_COPY, against, compareContext, fmt, range, lakh, rupee} from './shared'
 
 const NONE = 'Not published'
 
@@ -15,6 +15,7 @@ function facts(s, report) {
       ['Last closing rank', s.last == null ? NONE : `${fmt(s.last)} (${s.year})`],
       ['Against your rank', against(report.rank, s.last)],
       ['Expected cutoff', s.estimate == null ? 'Not enough past data' : `About ${fmt(s.estimate)} (our estimate)`],
+      ['Likely range', range(s) || 'Not available'],
       ['Earlier closing ranks', s.history.slice(1, 4).map(h => `${h.year}: ${fmt(h.rank)}`).join(', ') || 'None on record'],
     ]],
     ['The college', [

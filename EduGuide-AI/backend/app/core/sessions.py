@@ -95,7 +95,7 @@ def load(db: Session, request: Request, kind: str) -> tuple[User, UserSession]:
             db.commit()
         raise HTTPException(401, "You were signed out. Sign in again to continue.")
     if not user.is_active or kind_of(user) != kind:
-        raise HTTPException(401, "This account is blocked. Contact EduGuide support." if kind == STUDENT
+        raise HTTPException(401, "This account is blocked. Contact Namma College support." if kind == STUDENT
                             else "This account is deactivated. Ask a super admin.")
     if idle > _TOUCH_EVERY:
         session.last_seen_at = now()

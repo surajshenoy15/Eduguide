@@ -4,7 +4,7 @@ import {
   Activity, AlertTriangle, ArrowRight, ArrowUpRight, Ban, BookOpen, Check, ChevronLeft, ChevronRight, CircleDot,
   Clock, Copy, CreditCard, Database, Download, FileText, Gauge, GraduationCap, HeartPulse, IndianRupee, LayoutDashboard,
   LockKeyhole, LogOut, Mail, Menu, MessageSquare, Pause, Play, Plus, RefreshCcw, Search, Server, Shield,
-  ShieldCheck, UserCog, Users, Wallet, X, Zap,
+  MousePointerClick, ShieldCheck, UserCog, Users, Wallet, X, Zap,
 } from 'lucide-react'
 import {Brand, Button, Field, Loader, Modal, notify} from '../components/UI'
 import {BrandLoader, CountUp} from '../components/Motion'
@@ -14,6 +14,7 @@ import AdminAdmissionIntelligence from './AdminAdmissionIntelligence'
 import Payments from '../features/admin/Payments'
 import Pricing from '../features/admin/Pricing'
 import Team from '../features/admin/Team'
+import CareerClicks from '../features/admin/CareerClicks'
 import {useStaff} from '../features/admin/staff'
 import {Drawer, Facts, Section, StatusPill, copyText, dateTime, humanEvent, timeAgo} from '../features/admin/kit'
 import '../features/admin/console.css'
@@ -29,6 +30,7 @@ const CATEGORY_META = {
   email: {label: 'Emails', icon: Mail},
   assistant: {label: 'Chatbot', icon: MessageSquare},
   career: {label: 'Jobs feed', icon: Zap},
+  outbound: {label: 'Career clicks', icon: MousePointerClick},
   admin: {label: 'Admin actions', icon: Shield},
   system: {label: 'System', icon: HeartPulse},
 }
@@ -75,7 +77,7 @@ export function AdminLogin() {
           <li><ShieldCheck size={16}/> Reviewed admission data before publishing</li>
         </ul>
       </div>
-      <small>Restricted to authorised EduGuide staff. Every sign-in is logged.</small>
+      <small>Restricted to authorised Namma College staff. Every sign-in is logged.</small>
     </aside>
     <main className="ac-login-main">
       <form className="ac-login-card" onSubmit={login}>
@@ -87,7 +89,7 @@ export function AdminLogin() {
         <Field label="Staff email"><input required autoFocus className="input" type="email" autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} placeholder="admin@eduguide.in"/></Field>
         <Field label="Password"><input required type="password" autoComplete="current-password" className="input" value={password} onChange={e => setPassword(e.target.value)} placeholder="••••••••••"/></Field>
         <Button loading={busy} type="submit" className="w-full">Sign in <ArrowRight size={16}/></Button>
-        <Link to="/" className="ac-login-back"><ChevronLeft size={15}/> Back to EduGuide</Link>
+        <Link to="/" className="ac-login-back"><ChevronLeft size={15}/> Back to Namma College</Link>
       </form>
     </main>
   </div>
@@ -97,7 +99,7 @@ export function AdminLogin() {
 
 const NAV = [
   ['Monitor', [['overview', 'Overview', LayoutDashboard], ['logs', 'Activity logs', Activity, 'logs'], ['system', 'System health', Gauge, 'system']]],
-  ['Business', [['payments', 'Payments', Wallet, 'payments'], ['pricing', 'Pricing', IndianRupee, 'pricing'], ['students', 'Students', Users, 'students']]],
+  ['Business', [['payments', 'Payments', Wallet, 'payments'], ['pricing', 'Pricing', IndianRupee, 'pricing'], ['students', 'Students', Users, 'students'], ['clicks', 'Career clicks', MousePointerClick, 'students']]],
   ['Data', [['imports', 'Cutoff datasets', Database, 'data'], ['admission', 'Admission intelligence', ShieldCheck, 'data'], ['research', 'Career research', BookOpen, 'research']]],
   ['Access', [['team', 'Team and roles', UserCog, 'super']]],
 ]
@@ -156,6 +158,7 @@ export default function Admin() {
         {active === 'students' && <Students/>}
         {active === 'payments' && <Payments/>}
         {active === 'pricing' && <Pricing/>}
+        {active === 'clicks' && <CareerClicks/>}
         {active === 'team' && <Team/>}
         {active === 'imports' && <Section title="Cutoff datasets" lead="Upload, validate, review and publish official cutoff files."><AdminDataIntegrity user={user}/></Section>}
         {active === 'admission' && <Section title="Admission intelligence" lead="Reviewed admission evidence used by College Intelligence."><AdminAdmissionIntelligence/></Section>}
@@ -197,7 +200,7 @@ function Overview({canLogs, go}) {
   return <>
     <div className="ac-page-head">
       <div><h1>Good {new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 17 ? 'afternoon' : 'evening'}.</h1>
-        <p>Here's what's happening on EduGuide right now.</p></div>
+        <p>Here's what's happening on Namma College right now.</p></div>
       {canLogs && <div className="ac-page-actions"><Button variant="secondary" icon={Activity} onClick={() => go('logs')}>Open activity logs</Button></div>}
     </div>
     <div className="ac-kpis">

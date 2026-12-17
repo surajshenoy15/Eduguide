@@ -2,23 +2,23 @@
 
 Used when no Claude API key is configured, or when the live model does not
 start answering inside the latency budget. Answers are general guidance about
-EduGuide and Karnataka engineering admissions; they never quote cutoffs.
+Namma College and Karnataka engineering admissions; they never quote cutoffs.
 """
 import re
 
 PLATFORM_FACTS = """\
-EduGuide AI helps Indian engineering aspirants with KCET and COMEDK admission guidance and free career exploration.
+Namma College helps Indian engineering aspirants with KCET and COMEDK admission guidance and free career exploration.
 - College Intelligence: enter exam (KCET or COMEDK), exact rank, category and preferred branches. Exploring is free and needs no login. A personalised historical-cutoff report costs {price}; email OTP sign-in happens only at checkout, then payment through Cashfree.
 - Reports: show Safer / Target / Reach historical fits against past closing ranks, can be downloaded as PDF, and can be reopened free from "My reports". Each new prediction request is a new {price} report.
 - Report assistant: paid reports have a chat page that explains the report using only that report's sourced data.
 - Career Intelligence (free): branch discovery, career roadmaps, technology research, industry/hiring signals, jobs, internships and tech news.
 - Guide page (/guide) explains how to use the site; legal pages cover terms, privacy and the admission disclaimer.
-- EduGuide gives independent historical guidance, never guaranteed admission or official seat allotment. Always verify with KEA (KCET) or COMEDK.
+- Namma College gives independent historical guidance, never guaranteed admission or official seat allotment. Always verify with KEA (KCET) or COMEDK.
 """
 
 _KB = [
     (("price", "cost", "fee", "pay", "rs", "rupee", "50", "charge", "paid", "free"),
-     "**Pricing:** exploring EduGuide is free and needs no login. A personalised "
+     "**Pricing:** exploring Namma College is free and needs no login. A personalised "
      "College Intelligence report costs **{price}** per prediction request. Reopening a "
      "report you already bought from **My reports** is free. Career Intelligence "
      "is completely free."),
@@ -66,11 +66,11 @@ _KB = [
      "order, then accept/choose after each round's allotment. Exact rounds, documents and deadlines are "
      "published by KEA (KCET) and COMEDK — follow their official notifications."),
     (("accurate", "data", "source", "cutoff", "reliable", "trust", "how does", "method"),
-     "**Our method:** EduGuide compares your rank with source-linked historical closing ranks for the "
+     "**Our method:** Namma College compares your rank with source-linked historical closing ranks for the "
      "same exam, category and branch. It's transparent historical guidance — not ML forecasting, "
      "not official allotment, and never a guarantee."),
     (("hi", "hello", "hey", "help", "who are you", "what can you"),
-     "Hi! I'm the **EduGuide assistant**. Ask me about college predictions, KCET/COMEDK counselling, "
+     "Hi! I'm the **Namma College assistant**. Ask me about college predictions, KCET/COMEDK counselling, "
      "choosing a branch, careers, pricing or how to use the site."),
 ]
 
@@ -109,4 +109,4 @@ def _instant_answer(question: str) -> str:
     if best:
         return best
     return ("I can help with KCET/COMEDK college predictions, counselling steps, branch choice, careers "
-            "and using EduGuide. Could you rephrase your question with a bit more detail?")
+            "and using Namma College. Could you rephrase your question with a bit more detail?")

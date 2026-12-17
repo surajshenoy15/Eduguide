@@ -10,7 +10,7 @@ const PACK = [
   ['Your colleges', 'Grouped into Safer, Target and Reach for your rank, with the last closing rank and our expected cutoff.'],
   ['Your own list', 'Add the ones you like, put them in order and save the list as a PDF for option entry.'],
   ['Compare', 'Two or three colleges side by side, so the differences are easy to see.'],
-  ['Ask anything', 'The EduGuide assistant answers questions about colleges, branches and counselling.'],
+  ['Ask anything', 'The Namma College assistant answers questions about colleges, branches and counselling.'],
 ]
 const GETS = ['Colleges that fit your exam, rank, category, round, branch and city', 'Safer, Target and Reach groups, so you know where you stand',
   'Last closing rank and expected cutoff for each college', 'Your own ordered list, compare and a PDF to download or email',
@@ -67,7 +67,7 @@ export default function Home() {
       <div><BookOpen size={28} aria-hidden="true"/><b>Numbers you can check</b><p>Every closing rank shows its year and round.</p></div>
       <div><LockKeyhole size={28} aria-hidden="true"/><b>Your details stay yours</b><p>We ask for an email only when you buy. <Link to="/legal/privacy">Privacy Notice</Link></p></div>
     </section>
-    <p className="ap-legal">EduGuide is independent guidance, not an official counselling authority. <Link to="/legal/disclaimer">Admission disclaimer</Link></p>
+    <p className="ap-legal">Namma College is independent guidance, not an official counselling authority. <Link to="/legal/disclaimer">Admission disclaimer</Link></p>
   </main><Footer/></>
 }
 

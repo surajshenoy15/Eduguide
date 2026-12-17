@@ -138,7 +138,7 @@ export default function ReportChat() {
         <div className="chat-messages" role="log" aria-live="polite" aria-relevant="additions text">
           {!messages.length&&<div className="chat-intro"><Bot size={30}/><h2>What would you like to understand?</h2><p>Ask questions about the college and branch options in your purchased report.</p><div className="chat-prompts">{SUGGESTIONS.map(s=><button key={s} type="button" onClick={()=>setQuestion(s)}>{s}</button>)}</div></div>}
           {messages.map(m=><div className={'chat-bubble '+(m.role==='user'?'from-user':'from-ai')} key={m.id}>
-            <span>{m.role==='user'?'You':'EduGuide AI'}</span>
+            <span>{m.role==='user'?'You':'Namma College'}</span>
             <p>{m.content||(sending?'Preparing your answer…':'')}</p>
           </div>)}
           <div ref={listEnd}/>

@@ -58,6 +58,11 @@ def selected_branches(prediction):
 
 
 def latest_candidate_year(db, exam, quota):
+    from .data_cache import memo
+    return memo(("latest_year", exam, quota), lambda: _latest_candidate_year(db, exam, quota))
+
+
+def _latest_candidate_year(db, exam, quota):
 
     current_year = datetime.now(timezone.utc).year
 

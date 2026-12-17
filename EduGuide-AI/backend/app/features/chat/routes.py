@@ -140,7 +140,7 @@ def _fit_label_answer(report_meta: dict) -> str:
     if report_meta.get('is_demo'):
         parts.append(
             'This report uses synthetic demonstration data, so use these '
-            'labels only to understand how EduGuide works.'
+            'labels only to understand how Namma College works.'
         )
 
     parts.extend([

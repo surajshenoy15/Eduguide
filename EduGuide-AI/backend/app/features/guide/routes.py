@@ -10,11 +10,16 @@ STEPS = [
     {'number': 5, 'title': 'Compare and ask', 'description': 'Select two or three colleges to see them side by side, then ask the assistant which suits you better.'},
 ]
 FAQS = [
-    {'question': 'What is a closing rank?', 'answer': 'It is the historical rank at which the last seat in a particular exam, round, category, quota and programme was allotted. Past cutoffs do not guarantee future admission.'},
-    {'question': 'Which reservation category should I use?', 'answer': 'Use the category applicable to your official eligibility and counselling process. Check KEA or COMEDK documentation if unsure.'},
-    {'question': 'What do reach, target and safer mean?', 'answer': 'Safer means the cutoff is comfortably beyond your rank, Target means it is close to your rank, and Reach means it closed slightly before your rank. They help you plan. They are not a promise of a seat.'},
-    {'question': 'What happens after payment?', 'answer': 'Once the server verifies payment, your report is available under My reports and you can reopen it without another payment.'},
-    {'question': 'Is EduGuide an official counselling authority?', 'answer': 'No. EduGuide is independent. Only the official counselling authority decides actual allotment.'},
+    {'question': 'How accurate are the predictions?', 'answer': 'We test the model by predicting past rounds we already know. When the previous round of the same year is known, the expected closing rank is usually within about 15%. Before counselling starts it is less certain, so every college shows a likely range, not just one number. Cutoffs can still jump, as KCET Round 3 did in 2026.'},
+    {'question': 'Is a college or seat guaranteed?', 'answer': 'No. Predictions are estimates from past closing ranks. Only KEA or COMEDK allot seats, and seat numbers, applicants and rules change every year. Always check the official websites before you enter options or pay any fee.'},
+    {'question': 'What do Safer, Target and Reach mean?', 'answer': 'Safer: the college usually closes well after your rank. Target: it closes close to your rank. Reach: it usually closes before your rank, so it is possible but less likely. Keep a mix of all three in your list.'},
+    {'question': 'What is a closing rank?', 'answer': 'The rank of the last student who got a seat in a college, branch, category and round. If your rank is better (a smaller number) than the closing rank, you had a chance in that round.'},
+    {'question': 'Which category should I choose?', 'answer': 'Choose the category printed on your KEA or COMEDK documents, for example GM, 2AG or SCG. If you are not sure, check your verification slip or the official counselling notice.'},
+    {'question': 'Which round should I pick?', 'answer': 'Pick the round you are preparing for. Later rounds usually close at higher (worse) ranks than Round 1, so a college that looks like a Reach in Round 1 can become a Target later.'},
+    {'question': 'Can I check two branches together?', 'answer': 'Yes. Choose up to two branches, for example CSE and AI and ML. You get both in one report and can sort or filter by branch.'},
+    {'question': 'What do I get when I pay?', 'answer': 'A full report for the details you entered: every college grouped into Safer, Target and Reach, expected closing ranks with ranges, comparisons, your own ordered list, and a PDF that is also emailed to you. You can reopen it any time from My reports.'},
+    {'question': 'Can I get a refund?', 'answer': 'If you were charged twice or the report did not open, write to us within 7 days and we refund the full amount to your original payment method. See the Terms of Service for details.'},
+    {'question': 'Is Namma College part of KEA or COMEDK?', 'answer': 'No. Namma College is independent and not connected with KEA, COMEDK or any college.'},
 ]
 
 @router.get('')

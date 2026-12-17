@@ -1,7 +1,7 @@
 // Colleges that fit the rank, in three plain groups.
 import React, {useMemo, useState} from 'react'
 import {Check, ChevronDown, Plus, Search} from 'lucide-react'
-import {GROUPS, GROUP_COPY, bandClass, fmt, inGroup, matches, placeOf} from './shared'
+import {GROUPS, GROUP_COPY, bandClass, fmt, range, inGroup, matches, placeOf} from './shared'
 
 const SHOW = 6
 const FIRST = {'Long shot': 2}
@@ -16,7 +16,7 @@ function SeatRow({seat, inList, add, remove, open}) {
     <div className="rw-row-rank">
       <b>{fmt(seat.last)}</b>
       <small>{seat.year} closing rank</small>
-      {seat.estimate != null && <small>Expected about {fmt(seat.estimate)}</small>}
+      {seat.estimate != null && <small title={range(seat) && 'Likely range ' + range(seat)}>Expected about {fmt(seat.estimate)}</small>}
     </div>
     <button type="button" className={'rw-add' + (inList ? ' on' : '')} aria-pressed={inList}
       aria-label={`${inList ? 'Remove from' : 'Add to'} My list: ${seat.college}, ${seat.branch}`} onClick={() => (inList ? remove(seat.id) : add(seat.id))}>
@@ -36,7 +36,7 @@ function Group({band, seats, listed, ...actions}) {
   </section>
 }
 
-export default function Colleges({seats, branches = [], ...rest}) {
+export default function Colleges({seats, branches = [], report, ...rest}) {
   const [pref, setPref] = useState(0)
   const [query, setQuery] = useState('')
   const [city, setCity] = useState('')
@@ -46,6 +46,7 @@ export default function Colleges({seats, branches = [], ...rest}) {
   return <>
     {branches.length > 1 && <div className="rw-branches" role="group" aria-label="Branch">{['Both branches', ...branches].map((b, i) =>
       <button type="button" key={b} className={'rw-pill' + (pref === i ? ' on' : '')} aria-pressed={pref === i} onClick={() => setPref(i)}>{b}</button>)}</div>}
+    {report?.round_no >= 3 && <p className="rw-note"><b>Round 3 moves a lot.</b> In 2026, KCET Round 3 cutoffs closed up to twice as late as Round 2. Expected cutoffs here allow for that, but keep more Safer choices in your list.</p>}
     <div className="rw-filters">
       <div className="rw-search"><Search size={18} aria-hidden="true"/><label className="rw-sr" htmlFor="rw-q">Find a college</label>
         <input id="rw-q" type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search colleges" autoComplete="off" spellCheck={false}/></div>

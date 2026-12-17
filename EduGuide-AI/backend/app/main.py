@@ -40,7 +40,7 @@ async def lifespan(app:FastAPI):
     yield
 
 _docs={} if settings.api_docs else {'docs_url':None,'redoc_url':None,'openapi_url':None}
-app=FastAPI(title='EduGuide AI API',lifespan=lifespan,**_docs)
+app=FastAPI(title='Namma College API',lifespan=lifespan,**_docs)
 app.add_middleware(CORSMiddleware,allow_origins=[settings.frontend_url],allow_credentials=True,allow_methods=['GET','POST','PUT','OPTIONS'],allow_headers=['Content-Type','Authorization'])
 
 @app.middleware('http')

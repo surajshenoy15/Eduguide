@@ -5,13 +5,14 @@ import re
 import subprocess
 import sys
 import tempfile
+import threading
 import uuid
 
 from pathlib import Path
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 
 from fastapi import (
-    APIRouter, Depends, File, Form,
+    APIRouter, BackgroundTasks, Depends, File, Form,
     HTTPException, UploadFile
 )
 
@@ -50,15 +51,18 @@ def pdf_imports(
         .limit(100)
     ).all()
 
+    from .publish import status as in_use
     return [{
+        "in_predictions": in_use(db, source),
         "id": source.id,
         "status": source.status,
         **audit.details
     } for source, audit in rows]
 
 
-@router.post("/pdf-imports", status_code=201)
+@router.post("/pdf-imports", status_code=202)
 def upload_cutoff_pdf(
+    tasks: BackgroundTasks,
     file: UploadFile = File(...),
     exam: str = Form(...),
     year: int = Form(...),
@@ -129,8 +133,107 @@ def upload_cutoff_pdf(
     if previous:
 
         raise HTTPException(
-            409, "This exact PDF is already staged for this scope"
+            409, "This PDF is already uploaded for this exam, year, round and quota. It is listed below."
         )
+
+    with _LOCK:
+        if (digest, exam, year, round_no, quota) in _ACTIVE:
+            raise HTTPException(409, "This PDF is already being processed. It appears below when ready.")
+        job_id = uuid.uuid4().hex
+        _ACTIVE[(digest, exam, year, round_no, quota)] = job_id
+
+    # Reading a large PDF takes a minute or two, longer than a browser or proxy will wait,
+    # so it runs after this answer and the page follows its progress.
+    db.add(DataImport(id=job_id, filename=filename, status="processing", rows=[], errors=[], uploaded_by=user.id))
+    db.commit()
+    tasks.add_task(_run_job, job_id, raw, digest, filename, exam, year, round_no, quota, user.id)
+    return {"job_id": job_id, "status": "processing", "filename": filename}
+
+
+_LOCK = threading.Lock()
+_ACTIVE: dict = {}                       # scope -> job id, for jobs running in this process
+_SLOTS = threading.Semaphore(2)          # extraction is CPU-heavy; two at a time
+
+
+def _run_job(job_id, raw, digest, filename, exam, year, round_no, quota, user_id):
+    from app.core.database import SessionLocal
+    try:
+        with _SLOTS, SessionLocal() as db:
+            try:
+                _stage(db, raw, digest, filename, exam, year, round_no, quota, user_id, job_id)
+            except Exception as exc:
+                db.rollback()
+                message = exc.detail if isinstance(exc, HTTPException) else "Could not process this PDF. Try again, or check it is the original document."
+                job = db.get(DataImport, job_id)
+                job.status, job.errors = "failed", [str(message)]
+                db.commit()
+    finally:
+        with _LOCK:
+            _ACTIVE.pop((digest, exam, year, round_no, quota), None)
+
+
+@router.post("/pdf-imports/{source_id}/use-in-predictions")
+def use_in_predictions(source_id: str, db: Session = Depends(get_db), user: User = Depends(admin_user)):
+    from .publish import publish
+    from app.core.activity import log_event
+    result = publish(db, source_id, user.id)
+    log_event("admin", "cutoffs_published", f"{user.email} added {result['records']:,} cutoffs ({result['slot']}) to predictions",
+              user=user, resource=source_id, details=result)
+    return result
+
+
+@router.post("/pdf-imports/{source_id}/stop-using")
+def stop_using(source_id: str, db: Session = Depends(get_db), user: User = Depends(admin_user)):
+    from .publish import unpublish
+    from app.core.activity import log_event
+    result = unpublish(db, source_id, user.id)
+    log_event("admin", "cutoffs_unpublished", f"{user.email} stopped using {result['slot']} in predictions",
+              user=user, resource=source_id, details=result)
+    return result
+
+
+@router.get("/forecast-model")
+def forecast_model(db: Session = Depends(get_db), user: User = Depends(admin_user)):
+    """How well each prediction model did on past seasons it hadn't seen."""
+    from app.core.models import AppSetting
+    from app.features.predictions.round_model import current_model, training_now
+    out = []
+    for exam, quota in (("KCET", "GENERAL"), ("KCET", "HK"), ("COMEDK", "GENERAL")):
+        model = current_model(db, exam, quota)
+        row = db.get(AppSetting, f"forecast_{exam}_{quota}".lower())
+        out.append({"exam": exam, "quota": quota, "years": model.get("years", []), "checked_on": model.get("backtest_years", []),
+                    "scores": model.get("scores", []), "updated_at": row.updated_at.isoformat() if row and row.updated_at else None,
+                    "updating": f"{exam} {quota}" in training_now() or bool(model.get("stale"))})
+    return {"models": out}
+
+
+@router.post("/forecast-model/retrain")
+def retrain(db: Session = Depends(get_db), user: User = Depends(admin_user)):
+    from app.features.predictions.round_model import start_training
+    for exam, quota in (("KCET", "GENERAL"), ("KCET", "HK"), ("COMEDK", "GENERAL")):
+        start_training(exam, quota)
+    return {"started": True}
+
+
+@router.get("/pdf-imports/jobs")
+def pdf_jobs(db: Session = Depends(get_db), user: User = Depends(admin_user)):
+    """Uploads still being read, and ones that failed in the last day."""
+    since = datetime.now(timezone.utc) - timedelta(days=1)
+    rows = db.scalars(select(DataImport).where(DataImport.status.in_(("processing", "failed")), DataImport.created_at >= since,
+                                               DataImport.filename.ilike("%.pdf")).order_by(DataImport.created_at.desc()).limit(20)).all()
+    running = set(_ACTIVE.values())
+    out = []
+    for job in rows:
+        status, errors = job.status, job.errors or []
+        if status == "processing" and job.id not in running:      # the server restarted while it ran
+            status, errors = "failed", ["Processing was interrupted. Upload the PDF again."]
+        out.append({"id": job.id, "filename": job.filename, "status": status, "errors": errors,
+                    "started_at": job.created_at.isoformat() if job.created_at else None})
+    return out
+
+
+def _stage(db, raw, digest, filename, exam, year, round_no, quota, user_id, import_id):
+
 
     with tempfile.TemporaryDirectory(
         prefix="eduguide-cutoff-"
@@ -228,7 +331,6 @@ def upload_cutoff_pdf(
             summary["issues"] = list(dict.fromkeys(issues))
             summary["status"] = "pdf_needs_review"
 
-        import_id = uuid.uuid4().hex
         source_id = uuid.uuid4().hex
 
         prefix = f"imports/cutoff-pdf/{import_id}"
@@ -317,15 +419,11 @@ def upload_cutoff_pdf(
                 503, "Private document storage unavailable"
             )
 
-        batch = DataImport(
-            id=import_id,
-            filename=filename,
-            object_key=object_key,
-            status=summary["status"],
-            rows=rows,
-            errors=summary["issues"],
-            uploaded_by=user.id
-        )
+        batch = db.get(DataImport, import_id)
+        batch.object_key = object_key
+        batch.status = summary["status"]
+        batch.rows = rows
+        batch.errors = summary["issues"]
 
         source = AdmissionSource(
             id=source_id,
@@ -343,14 +441,11 @@ def upload_cutoff_pdf(
 
         summary["filename"] = filename
 
-        db.add(batch)
-        db.flush()
-
         db.add(source)
         db.flush()
 
         db.add(AuditLog(
-            actor_id=user.id,
+            actor_id=user_id,
             action=ACTION,
             resource=source_id,
             details={
@@ -360,6 +455,16 @@ def upload_cutoff_pdf(
         ))
 
         db.commit()
+
+        # A clean extraction joins the prediction data at once; anything doubtful waits for a person.
+        if summary.get("technical_validation") == "PASS" and rows:
+            from .publish import publish
+            try:
+                summary["in_predictions"] = bool(publish(db, source_id, user_id, automatic=True))
+            except HTTPException as exc:
+                db.rollback()
+                summary["in_predictions"] = False
+                summary["not_added_because"] = exc.detail
 
         return {
             "id": source_id,

@@ -400,7 +400,7 @@ def create_profile(body: CreateMentor, db: Session = Depends(get_db),
                    admin: User = Depends(super_admin)):
     owner = db.scalar(select(User).where(User.email == body.email.lower().strip()))
     if not owner or owner.role != 'student':
-        fail(422, 'Mentor must first verify this email with EduGuide student OTP')
+        fail(422, 'Mentor must first verify this email with Namma College student OTP')
     if db.scalar(select(MentorProfile.id).where(MentorProfile.user_id == owner.id)):
         fail(409, 'Mentor profile already exists for this account')
     p = MentorProfile(user_id=owner.id, display_name=body.name.strip(), college=body.college.strip(),

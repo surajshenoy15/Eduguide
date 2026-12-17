@@ -31,7 +31,7 @@ export default function SignIn({title = 'Sign in to see your reports'}) {
     {!sent ? <div className="un-field"><label htmlFor="si-email">Email</label>
       <input id="si-email" className="input" type="email" autoComplete="email" placeholder="you@gmail.com" value={email} onChange={e => setEmail(e.target.value)}/></div>
       : <div className="un-field"><label htmlFor="si-code">Code sent to {email}</label>
-        <input id="si-code" className="input un-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} autoFocus value={code} onChange={e => setCode(e.target.value.replace(/\D/g, ''))}/>
+        <input id="si-code" className="input un-code" inputMode="numeric" autoComplete="one-time-code" autoFocus value={code} onChange={e => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}/>
         <small>{sent.demo_code && <>Test code: <button type="button" className="un-link" onClick={() => setCode(sent.demo_code)}>{sent.demo_code}</button>. </>}
           <button type="button" className="un-link" onClick={() => { setSent(null); setCode(''); setError('') }}>Change email</button></small></div>}
     {error && <p className="sf-alert" role="alert">{error}</p>}

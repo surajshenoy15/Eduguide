@@ -2,6 +2,7 @@
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react'
 import {Link, useParams, useSearchParams} from 'react-router-dom'
 import {Building2, Check, Columns2, Download, ListOrdered, Mail, MessageCircle, Plus, X} from 'lucide-react'
+import LoadingScreen from '../../components/LoadingScreen'
 import SignIn from '../../components/SignIn'
 import {Header, notify, useAuth} from '../../components/UI'
 import {BrandLoader} from '../../components/Motion'
@@ -11,7 +12,7 @@ import Colleges from './Colleges'
 import Compare from './Compare'
 import MyList from './MyList'
 import {branchInfo} from '../start/branches'
-import {GROUP_COPY, MAX_COMPARE, MAX_LIST, against, fmt, lakh, placeOf, rupee, saveFile, toSeat} from './shared'
+import {GROUP_COPY, MAX_COMPARE, MAX_LIST, against, fmt, lakh, placeOf, range, rupee, saveFile, toSeat} from './shared'
 import './report.css'
 import './workspace.css'
 
@@ -64,7 +65,7 @@ function SeatDetail({seat, rank, choice, add, remove}) {
     <div className="rw-detail-acts"><button type="button" className={'rw-btn' + (choice ? '' : ' primary')} onClick={() => (choice ? remove(seat.id) : add(seat.id))}>
       {choice ? <><Check size={17} aria-hidden="true"/>Choice {choice} in My list. Remove</> : <><Plus size={17} aria-hidden="true"/>Add to My list</>}</button></div>
     <section className="rw-detail-box"><h3>Your chance: {seat.band}</h3><p>{GROUP_COPY[seat.band].help}</p>
-      {seat.estimate != null && <p>We expect it to close around <b>{fmt(seat.estimate)}</b>. Your rank is <b>{fmt(rank)}</b>. This is an estimate from past years, not a promise of a seat.</p>}</section>
+      {seat.estimate != null && <p>We expect it to close around <b>{fmt(seat.estimate)}</b>{range(seat) && <>, most likely between {range(seat)}</>}. Your rank is <b>{fmt(rank)}</b>. This is an estimate from past years, not a promise of a seat.</p>}</section>
     <section className="rw-detail-box"><h3>Published closing ranks</h3>
       {seat.history.length ? <table className="rw-table"><thead><tr><th scope="col">Year</th><th scope="col">Round</th><th scope="col">Closing rank</th><th scope="col">You</th></tr></thead>
         <tbody>{seat.history.map(h => <tr key={h.year + '-' + h.round}><td>{h.year}</td><td>{h.round}</td><td>{fmt(h.rank)}</td><td>{Number(rank) <= Number(h.rank) ? 'Inside' : 'After'}</td></tr>)}</tbody></table>
@@ -146,7 +147,7 @@ export default function ReportWorkspace() {
     if (working) return
     setWorking(kind)
     try {
-      if (kind === 'pdf') await saveFile(await api(`/reports/${id}/pdf`, {raw: true}), 'EduGuide-report.pdf')
+      if (kind === 'pdf') await saveFile(await api(`/reports/${id}/pdf`, {raw: true}), 'NammaCollege-report.pdf')
       else say('Sent to ' + (await api(`/reports/${id}/email`, {method: 'POST'})).email)
     } catch (e) { notify.error(e.message) } finally { setWorking('') }
   }
@@ -156,7 +157,7 @@ export default function ReportWorkspace() {
     <h2>{error.status === 410 ? 'This report was refunded' : "We couldn't open this report"}</h2><p>{error.message}</p>
     <div className="rw-state-acts center">{![401, 403, 404, 410].includes(error.status) && <button type="button" className="rw-btn primary" onClick={() => setAttempt(n => n + 1)}>Try again</button>}
       <Link className="rw-btn" to="/my-predictions">My reports</Link></div></div></main></div>
-  if (!report) return <div className="rw"><Header/><main className="rw-wrap rw-main" role="status" aria-label="Loading your report"><div className="rw-skel short"/><div className="rw-skel"/><div className="rw-skel"/></main></div>
+  if (!report) return <div className="rw"><Header/><LoadingScreen title="Opening your report" overlay={false} steps={['Loading your colleges', 'Adding college facts', 'Getting your list ready']} every={900}/></div>
 
   const result = report.result || {}
   const rows = order.map(x => byId.get(x)).filter(Boolean)
@@ -193,7 +194,7 @@ export default function ReportWorkspace() {
     </div></nav>
 
     <main className="rw-main" id="rw-panel" role="tabpanel" aria-labelledby={'rw-tab-' + part}><div className="rw-wrap">
-      {part === 'colleges' ? <Colleges {...shared} seats={seats} branches={(result.selected_branches || []).map(b => branchInfo(b).short)}/> : part === 'list' ? <MyList {...shared} rows={rows}/> : <Compare {...shared} seats={compared} listed={rows.length}/>}
+      {part === 'colleges' ? <Colleges {...shared} report={report} seats={seats} branches={(result.selected_branches || []).map(b => branchInfo(b).short)}/> : part === 'list' ? <MyList {...shared} rows={rows}/> : <Compare {...shared} seats={compared} listed={rows.length}/>}
       <p className="rw-legal">Based on past closing ranks. KEA and COMEDK decide the final seats, so check their official lists. <Link to="/legal/disclaimer">Disclaimer</Link></p>
     </div></main>
 

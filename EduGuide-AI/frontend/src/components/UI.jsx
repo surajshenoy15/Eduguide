@@ -14,7 +14,7 @@ export function AuthProvider({children}) {
   return <AuthContext.Provider value={{user,setUser,loading,logout}}>{children}</AuthContext.Provider>
 }
 export const useAuth=()=>useContext(AuthContext)
-export function Brand({compact=false}){return <Link className="brand" to="/" aria-label="EduGuide AI home"><span className="brand-icon"><GraduationCap size={22} strokeWidth={2.3}/></span>{!compact&&<span>EduGuide<span className="brand-ai"> AI</span></span>}</Link>}
+export function Brand({compact=false}){return <Link className="brand" to="/" aria-label="Namma College home"><span className="brand-icon"><GraduationCap size={22} strokeWidth={2.3}/></span>{!compact&&<span>Namma<span className="brand-ai"> College</span></span>}</Link>}
 export function Button({children,variant='primary',size='',loading=false,icon:Icon, ...props}){return <button {...props} disabled={props.disabled||loading} className={`btn btn-${variant} ${size&&'btn-'+size} ${props.className||''}`}>{loading?<BrandLoader small/>:Icon&&<Icon size={17}/>}<span>{children}</span></button>}
 export function Field({label,hint,required=false,error,children}){return <div className="field"><div className="field-header"><label className="field-label">{label}{required&&<em> *</em>}</label>{hint&&<span className="field-hint">{hint}</span>}</div>{children}{error&&<small className="field-error">{error}</small>}</div>}
 export function Loader({label='Loading'}){return <div className="center-loader"><BrandLoader label={label}/><span>{label.replace(/[.…]+$/,'')}<span className="dots"/></span></div>}
@@ -56,14 +56,16 @@ export function Header({simple=false}){
     </>}
   </header>
 }
-export function Footer(){return <footer className="footer eg-footer"><div className="shell">
-  <div className="eg-footer-grid">
-    <div className="eg-footer-brand"><Brand/><p>College reports built from published KCET and COMEDK closing ranks, and free career guidance for engineering students.</p></div>
-    <div><h4>Product</h4><Link to="/college-intelligence">College Intelligence</Link><Link to="/career-intelligence">Career Intelligence (free)</Link><Link to="/predict">Find my colleges</Link><Link to="/my-predictions">My reports</Link></div>
-    <div><h4>Resources</h4><Link to="/guide">How to use</Link><Link to="/legal/disclaimer">Admission disclaimer</Link></div>
-    <div><h4>Legal</h4><Link to="/legal/terms">Terms</Link><Link to="/legal/privacy">Privacy</Link></div>
+export function Footer(){return <footer className="nc-foot" role="contentinfo"><div className="nc-foot-in">
+  <div className="nc-foot-top">
+    <div className="nc-foot-brand"><Brand/><p>College lists from published KCET and COMEDK closing ranks, plus free career guidance for engineering students in Karnataka.</p></div>
+    <nav className="nc-foot-cols" aria-label="Footer">
+      <div><h4>Product</h4><Link to="/predict">Find my colleges</Link><Link to="/career-intelligence">Careers</Link><Link to="/my-predictions">My reports</Link></div>
+      <div><h4>Help</h4><Link to="/guide">How it works</Link><Link to="/legal/disclaimer">Admission disclaimer</Link></div>
+      <div><h4>Legal</h4><Link to="/legal/terms">Terms of Service</Link><Link to="/legal/privacy">Privacy Policy</Link></div>
+    </nav>
   </div>
-  <div className="eg-footer-bottom"><span>© {new Date().getFullYear()} EduGuide AI</span><span>Guidance, not a guaranteed admission outcome. Always verify official counselling rules.</span></div>
+  <div className="nc-foot-bottom"><span>© {new Date().getFullYear()} Namma College</span><span>Predictions are estimates, not guaranteed admission. Not affiliated with KEA or COMEDK.</span></div>
 </div></footer>}
 export function Modal({open,onClose,children,title}){
   useEffect(()=>{if(!open)return;const fn=e=>{if(e.key==='Escape')onClose?.()};window.addEventListener('keydown',fn);return()=>window.removeEventListener('keydown',fn)},[open,onClose])

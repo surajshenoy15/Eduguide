@@ -24,12 +24,14 @@ def valid_consent(client, pred_id):
             'terms_accepted': True, 'disclaimer_ack': True}
 
 
-def test_public_guide_and_draft_policies(client):
+def test_public_guide_and_published_policies(client):
     assert len(client.get('/api/v1/guide').json()['steps']) == 5
     assert len(client.get('/api/v1/guide/faqs').json()['faqs']) >= 4
     policy = client.get('/api/v1/legal/documents')
     assert policy.status_code == 200
-    assert policy.json()['legal_review_required'] is True
+    assert policy.json()['legal_review_required'] is False
+    terms = policy.json()['documents']['terms']['content']
+    assert 'not guarantee' in terms and '{support_email}' not in terms
     assert 'guarantee' in policy.json()['disclaimer'].lower()
     assert client.get('/api/v1/legal/my-acceptances').status_code == 401
 
@@ -93,7 +95,8 @@ def test_production_mode_never_uses_demo_legal_drafts(client, monkeypatch):
     original = settings.environment
     monkeypatch.setattr(settings, 'environment', 'production')
     try:
-        # Privacy remains a demo draft and cannot be used in production checkout.
-        assert client.get('/api/v1/legal/documents').status_code == 503
+        # Production serves only published policies, never the demo drafts.
+        docs = client.get('/api/v1/legal/documents').json()['documents']
+        assert all(d['status'] == 'published' and 'DRAFT' not in d['content'] for d in docs.values())
     finally:
         monkeypatch.setattr(settings, 'environment', original)

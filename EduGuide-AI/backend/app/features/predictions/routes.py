@@ -135,6 +135,17 @@ def warm_up_options():
                     simple_options(exam, category, round_no, db)
                 except Exception:
                     return      # no data yet; the first visitor loads it instead
+        # Load the cutoff lists behind the most common searches (General Merit, every round).
+        for exam, rank in (("KCET", "20000"), ("COMEDK", "15000")):
+            for round_no in (1, 2, 3):
+                try:
+                    branch = (simple_options(exam, "GM", round_no, db).get("branches") or [None])[0]
+                    branch = branch.get("value") if isinstance(branch, dict) else branch
+                    if branch:
+                        simple_coverage(SimpleAdmissionInput(exam=exam, rank=rank, category="GM", branch=branch,
+                                                             round_no=round_no, location="Any"), db)
+                except Exception:
+                    pass
 
 
 _OPTIONS_TTL = 3600  # seconds; cutoffs change only when staff publish new ones
@@ -230,6 +241,12 @@ def simple_coverage(
 
     from .student_intelligence import student_coverage
 
+    # The same answers give the same result until new cutoffs arrive (publishing clears this).
+    cache_key = ("coverage", body.model_dump_json())
+    cached = _options_cache.get(cache_key)
+    if cached and cached[0] > time.monotonic():
+        return cached[1]
+
     selection = simple_selection(db, body)
 
     coverage = student_coverage(db, selection)
@@ -251,6 +268,9 @@ def simple_coverage(
     for key in ("is_demo", "runtime_mode", "production_approved", "payment_allowed", "simulated_checkout_only"):
         coverage.pop(key, None)
 
+    if len(_options_cache) > 2000:
+        _options_cache.clear()
+    _options_cache[cache_key] = (time.monotonic() + _OPTIONS_TTL, coverage)
     return coverage
 
 

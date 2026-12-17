@@ -1,4 +1,4 @@
-/* EduGuide admin console — built on design-system.css tokens. Prefix: ac- */
+/* Namma College admin console — built on design-system.css tokens. Prefix: ac- */
 
 .ac-app{display:grid;grid-template-columns:252px minmax(0,1fr);min-height:100vh;background:var(--stone-50);
   font-family:var(--font-ui);color:var(--stone-900);font-variant-numeric:tabular-nums}

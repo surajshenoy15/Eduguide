@@ -1,6 +1,6 @@
-# EduGuide AI — Green SaaS Starter
+# Namma College — Green SaaS Starter
 
-A **from-scratch, feature-based** EduGuide SaaS starter for KCET/COMEDK student guidance. The focus is a polished student experience, protected admin operations, a ₹50 paid report flow, Dockerized FastAPI, Brevo OTP, Cloudflare R2 object storage, PostgreSQL, and Postman tests.
+A **from-scratch, feature-based** Namma College SaaS starter for KCET/COMEDK student guidance. The focus is a polished student experience, protected admin operations, a ₹50 paid report flow, Dockerized FastAPI, Brevo OTP, Cloudflare R2 object storage, PostgreSQL, and Postman tests.
 
 > **Important:** This is a functional *starter*, **not a launch-ready admission-forecasting model**. The included cutoff records are **synthetic demonstration data**. The report uses transparent *historical closing-rank comparison*, not ML, verified 2026 cutoffs, admission percentages, verified counselling rules, or future salary predictions. A daily OpenAlex ingestion scaffold exists, but Qwen analysis and verified job-market scoring are **not implemented**. Do not publish actual student-facing predictions until data validation, security, gateway tests and model evaluation are complete.
 

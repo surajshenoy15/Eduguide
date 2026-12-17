@@ -3,6 +3,7 @@
 import React, {useEffect, useMemo, useState} from 'react'
 import {useNavigate} from 'react-router-dom'
 import {ArrowRight} from 'lucide-react'
+import LoadingScreen from '../../components/LoadingScreen'
 import Picker from '../../components/Picker'
 import {Button} from '../../components/UI'
 import {api, validRank} from '../../lib/api'
@@ -86,7 +87,7 @@ export default function StartForm() {
     } catch (err) { setError(err.message) } finally { setBusy(false) }
   }
 
-  return <form className="sf" onSubmit={submit} noValidate aria-label="Find colleges for your rank">
+  return <><form className="sf" onSubmit={submit} noValidate aria-label="Find colleges for your rank">
     <Choice legend="Exam" name="sf-exam" options={[['KCET', 'KCET'], ['COMEDK', 'COMEDK']]} value={form.exam}
       onChange={exam => set({...EMPTY, exam, round_no: form.round_no, rank: form.rank, branches: form.branches, locations: form.locations})}/>
     <Choice legend="Counselling round" name="sf-round" options={[[1, 'Round 1'], [2, 'Round 2'], [3, 'Round 3']]} value={form.round_no} onChange={round_no => set({round_no})}/>
@@ -114,4 +115,5 @@ export default function StartForm() {
     <div className="sf-end"><Button type="submit" size="lg" loading={busy}>{busy ? 'Checking' : <>Find my colleges<ArrowRight size={18} aria-hidden="true"/></>}</Button>
       <p>Free to check. No sign-in needed.</p></div>
   </form>
+  {busy && <LoadingScreen title="Finding your colleges" steps={['Reading five years of closing ranks', 'Matching your rank and category', `Checking ${form.branches.length > 1 ? 'both branches' : 'your branch'}${form.locations.length ? ' in your cities' : ''}`]}/>}</>
 }

@@ -1,4 +1,4 @@
-"""EduGuide independent career intelligence prototype.
+"""Namma College independent career intelligence prototype.
 
 Public evidence collection, bounded parallelism,
 local Qwen inference and immutable research snapshots.

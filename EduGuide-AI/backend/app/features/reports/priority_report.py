@@ -381,7 +381,7 @@ def render_priority_pdf(prediction, plan=None, own_list=False):
     doc = SimpleDocTemplate(
         buffer, pagesize=A4, leftMargin=15 * mm, rightMargin=15 * mm,
         topMargin=31 * mm, bottomMargin=22 * mm,
-        title=f"EduGuide {exam} College Priority Report", author="EduGuide AI",
+        title=f"Namma College {exam} College Priority Report", author="Namma College",
     )
     width, height = A4
 
@@ -391,9 +391,9 @@ def render_priority_pdf(prediction, plan=None, own_list=False):
         canvas.rect(0, height - 24 * mm, width, 24 * mm, fill=1, stroke=0)
         canvas.setFillColor(colors.white)
         canvas.setFont("Helvetica-Bold", 15)
-        canvas.drawString(15 * mm, height - 13 * mm, "EduGuide")
+        canvas.drawString(15 * mm, height - 13 * mm, "Namma")
         canvas.setFillColor(colors.HexColor("#bdbdbd"))
-        canvas.drawString(15 * mm + canvas.stringWidth("EduGuide ", "Helvetica-Bold", 15), height - 13 * mm, "AI")
+        canvas.drawString(15 * mm + canvas.stringWidth("Namma ", "Helvetica-Bold", 15), height - 13 * mm, "College")
         canvas.setFillColor(colors.white)
         canvas.setFont("Helvetica", 8.5)
         canvas.drawString(15 * mm, height - 19 * mm,
@@ -426,13 +426,13 @@ def render_priority_pdf(prediction, plan=None, own_list=False):
         story.append(Spacer(1, 5))
         story.append(_p("<b>Reach</b>: closed slightly better than your rank, possible if cutoffs move. "
                         "<b>Target</b>: your rank is within about 8% of the cutoff. "
-                        "<b>Safer</b>: cutoff comfortably beyond your rank. Est. cutoff is EduGuide's "
+                        "<b>Safer</b>: cutoff comfortably beyond your rank. Est. cutoff is Namma College's "
                         "estimate from past years; <i>1 yr data</i> means only the last year was available."
                         + (" <b>Long shot</b>: closed well before your rank." if any(o["band"] == "Long shot" for o in plan["top"]) else ""),
                         "muted"))
     else:
         story.append(_p("No programmes matched this rank, category, branch and location. Try widening "
-                        "the location or branch choice on EduGuide.", "body"))
+                        "the location or branch choice on Namma College.", "body"))
 
     story.append(KeepTogether([
         _p("How to use this list", "h2"),

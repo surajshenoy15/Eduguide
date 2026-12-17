@@ -57,17 +57,17 @@ from .branch_families import (
 )
 
 
-def balanced_selection(rows, order, limit=40, reach=10):
-    """Closest within-estimate options plus the nearest reach options.
+def balanced_selection(rows, order, limit=60, reach=15):
+    """The options closest to the student's rank, on both sides.
 
-    A pure within-first cut drops every ambitious choice, which a
-    counselling priority list needs at its top.
+    Colleges the rank is expected to reach are kept nearest-first, so a
+    near-miss Target (the choices that matter most) is never dropped in
+    favour of a college that closes 80,000 ranks later. The nearest Reach
+    options are kept for the top of a counselling priority list.
     """
-    within = [row for row in rows if order(row)[0] == 0]
-    above = sorted(
-        (row for row in rows if order(row)[0] == 1),
-        key=lambda row: order(row)[4]
-    )
+    closeness = lambda row: order(row)[4]
+    within = sorted((row for row in rows if order(row)[0] == 0), key=closeness)
+    above = sorted((row for row in rows if order(row)[0] == 1), key=closeness)
     take_above = above[:min(reach, len(above))]
     take_within = within[:limit - len(take_above)]
     take_above = above[:limit - len(take_within)]
@@ -268,10 +268,11 @@ def calculate(db, prediction, *, include_career):
         prediction.exam,
         target_year,
         target_round,
-        0,
+        # Earlier rounds of the season being forecast count as soon as they are published.
+        target_round - 1,
         prediction.quota,
         prediction.category,
-        None if full_results else 40 * max(1, len(branches)),
+        None if full_results else 60 * max(1, len(branches)),
         location=prediction.location,
         rank=str(prediction.rank),
         interests=prediction.interests or [],
@@ -535,7 +536,7 @@ def build_student_report(db, prediction):
             forecast["eligible_student_programmes"],
         "target_year":forecast["target_year"],
         "target_round":forecast["target_round"],
-        "as_of_round":0,
+        "as_of_round":forecast.get("as_of_round", 0),
         "exam":prediction.exam,
         "category":prediction.category,
         "quota":prediction.quota,

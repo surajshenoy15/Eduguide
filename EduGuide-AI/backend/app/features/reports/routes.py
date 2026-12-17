@@ -50,7 +50,7 @@ def my_list_pdf(prediction_id:str,body:ListPdf,db:Session=Depends(get_db),user:U
     pdf=render_list_pdf(p,body.programme_ids)
     log_event('report','list_pdf_downloaded',f'My list PDF with {len(body.programme_ids)} choices',user=user,resource=p.id)
     return StreamingResponse(pdf,media_type='application/pdf',headers={
-        'Content-Disposition':f'attachment; filename="EduGuide-{p.exam}-my-list.pdf"','Cache-Control':'private, no-store'})
+        'Content-Disposition':f'attachment; filename="NammaCollege-{p.exam}-my-list.pdf"','Cache-Control':'private, no-store'})
 
 
 def stamp_disclaimer(canvas, page_width):
@@ -59,7 +59,7 @@ def stamp_disclaimer(canvas, page_width):
     canvas.line(42, 58, page_width - 42, 58)
     canvas.setFont('Helvetica', 7)
     canvas.setFillColor(colors.HexColor('#4d6659'))
-    canvas.drawString(42, 46, 'EduGuide AI: historical guidance only; not an official admission or seat allotment decision.')
+    canvas.drawString(42, 46, 'Namma College: historical guidance only; not an official admission or seat allotment decision.')
     canvas.drawString(42, 36, 'Verify eligibility, category, counselling rules and final seats with KEA / COMEDK.')
     canvas.restoreState()
 
@@ -81,7 +81,7 @@ def pdf_report(prediction_id:str,db:Session=Depends(get_db),user:User=Depends(cu
     buf=BytesIO();c=Canvas(buf,pagesize=A4)
     w,h=A4
     c.setFillColor(colors.HexColor('#0a6a45'));c.rect(0,h-104,w,104,fill=1,stroke=0)
-    c.setFillColor(colors.white);c.setFont('Helvetica-Bold',22);c.drawString(42,h-56,'EduGuide AI | Your admission guide')
+    c.setFillColor(colors.white);c.setFont('Helvetica-Bold',22);c.drawString(42,h-56,'Namma College | Your admission guide')
     c.setFont('Helvetica',10);c.drawString(42,h-77,'Historical cutoff explorer - not an admission guarantee')
     y=h-134;c.setFillColor(colors.HexColor('#15251e'));c.setFont('Helvetica-Bold',12)
     c.drawString(42,y,f'{p.exam}  |  Rank: {formatted_rank(p.rank)}  |  Category: {p.category}');y-=28

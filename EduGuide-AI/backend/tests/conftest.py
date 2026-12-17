@@ -23,3 +23,11 @@ from app.main import app
 def client():
     with TestClient(app) as c:
         yield c
+
+
+@pytest.fixture(autouse=True)
+def _fresh_cutoff_cache():
+    """Tests write cutoff rows directly, so start each one without remembered cutoff data."""
+    from app.features.predictions import data_cache
+    data_cache.clear()
+    yield

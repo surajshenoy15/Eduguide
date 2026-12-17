@@ -32,7 +32,7 @@ from app.features.predictions.college_location import (
     filter_programmes
 )
 
-VERSION = "dynamic-cutoff-forecast-v1"
+VERSION = "dynamic-cutoff-forecast-v2"
 
 
 def normalize(value):
@@ -104,15 +104,11 @@ def eligible_stage(stage, year, target):
 
     stage = str(stage or "").upper()
 
-    if "MOCK" in stage:
+    # Mock allotments are rehearsals, and replaced lists have a newer copy.
+    if "MOCK" in stage or stage.startswith("REPLACED"):
         return False
 
-    # Earlier provisional rounds may be examined as
-    # current-year research signals, not historical truth.
-
-    if "PROVISIONAL" in stage and year < target:
-        return False
-
+    # Provisional allotment lists are what KEA publishes for each round, so they count.
     return True
 
 
@@ -127,7 +123,13 @@ def insert_rank(records, key, rank):
     records[key] = rank
 
 
-def load_versions(
+def load_versions(db, exam, target, as_of, quota, category):
+    from .data_cache import memo
+    return memo(("versions", exam, target, as_of, quota, category),
+                lambda: _load_versions(db, exam, target, as_of, quota, category), copy_result=True)
+
+
+def _load_versions(
     db, exam, target, as_of, quota, category
 ):
 
@@ -311,7 +313,7 @@ def resolve_versions(versions):
 
 
 def estimate_programme(
-    key, resolved, year, round_no, as_of_round
+    key, resolved, year, round_no, as_of_round, model=None
 ):
 
     history = []
@@ -393,6 +395,22 @@ def estimate_programme(
 
             method = "CURRENT_ROUND_ONLY_NO_FORECAST"
 
+    low = high = None
+    if model is not None:
+        # Round-aware model: links the programme across years and learns from past errors.
+        from .round_model import forecast, history as linked_history, link_key
+        linked = linked_history(model["periods"], link_key(key))
+        if linked:
+            result = forecast(linked, year, round_no, model["exam"], model["model"])
+            if result:
+                estimate, low, high = Decimal(result["estimate"]), result["low"], result["high"]
+                method = "ROUND_AWARE_IN_SEASON" if result["mode"] == "in" else "ROUND_AWARE_FORECAST"
+                pairs = [] if result["mode"] != "in" else [None]
+            seen = {yr for (yr, rnd) in linked if rnd == round_no and yr < year}
+            if len(seen) > len(history):
+                # Earlier years spelt the branch differently; show them too.
+                history = sorted((yr, Decimal(str(linked[(yr, round_no)]))) for yr in seen)
+
     if estimate is not None:
 
         estimate = max(
@@ -415,7 +433,7 @@ def estimate_programme(
                 "year": yr,
                 "round": round_no,
                 "closing_rank": rank_text(rank),
-                "sources": resolved[(yr, round_no)]["sources"]
+                "sources": resolved.get((yr, round_no), {}).get("sources", [])
             }
             for yr, rank in history
         ],
@@ -436,8 +454,11 @@ def estimate_programme(
             rank_text(estimate)
             if estimate is not None else None
         ),
+        # Likely range: past forecasts like this one landed inside it about 80% of the time.
+        "estimate_low": low,
+        "estimate_high": high,
         "historical_year_count": len(history),
-        "paired_round_year_count": len(pairs),
+        "paired_round_year_count": len([p for p in pairs if p]),
         "method": method,
         "admission_probability": None,
         "cross_year_identity_approved": False
@@ -488,9 +509,23 @@ def preview(
         ):
             keys.update(item["records"])
 
+    from .round_model import current_model, index_periods, link_key
+    periods = index_periods(resolved)
+    model = {"exam": exam, "periods": periods, "model": current_model(db, exam, quota)}
+
+    # One programme, one row: when a branch was spelt differently in earlier years, keep only the
+    # newest spelling. Programmes that share a link in one list stay separate (see index_periods).
+    newest = {}
+    for (yr, rnd), item in sorted(resolved.items()):
+        for key in item["records"]:
+            link = link_key(key)
+            if link in periods.get((yr, rnd), {}):
+                newest[link] = key
+    keys = {key for key in keys if newest.get(link_key(key), key) == key}
+
     items = [
         estimate_programme(
-            key, resolved, year, round_no, as_of_round
+            key, resolved, year, round_no, as_of_round, model
         )
         for key in sorted(keys)
     ]
@@ -564,6 +599,7 @@ def preview(
 
     return {
         "version": VERSION,
+        "forecast_model": model["model"].get("version", "round-aware defaults"),
         "exam": exam,
         "target_year": year,
         "target_round": round_no,

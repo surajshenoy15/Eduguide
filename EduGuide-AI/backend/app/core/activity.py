@@ -25,7 +25,7 @@ from app.core.client_info import describe_device, header_location, locate, wants
 
 log = logging.getLogger("eduguide.activity")
 
-CATEGORIES = ("http", "auth", "prediction", "payment", "report", "email", "assistant", "career", "admin", "system")
+CATEGORIES = ("http", "auth", "prediction", "payment", "report", "email", "assistant", "career", "outbound", "admin", "system")
 LEVELS = ("info", "warning", "error")
 
 SECRET_KEYS = ("password", "passwd", "secret", "token", "api_key", "apikey", "otp", "code", "cookie",

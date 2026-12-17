@@ -27,7 +27,7 @@ const MOTION = [
 export default function UIKit() {
   const [modal, setModal] = useState(false), [exam, setExam] = useState('KCET'), [count, setCount] = useState(1284)
   return <><Header simple/><main className="shell kit-page ds-kit">
-    <span className="eyebrow">EduGuide design system · v4</span>
+    <span className="eyebrow">Namma College design system · v4</span>
     <h1>Pine &amp; Saffron on paper.</h1>
     <p className="kit-intro">A calm, editorial system for admission decisions: warm paper neutrals, one confident green for action,
       a saffron accent used sparingly, serif display type for voice and Inter for everything you read or operate.</p>

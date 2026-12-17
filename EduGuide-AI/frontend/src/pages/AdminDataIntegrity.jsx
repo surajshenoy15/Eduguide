@@ -17,16 +17,45 @@ export default function AdminDataIntegrity(){
  const [result,setResult]=useState(null)
  const [error,setError]=useState('')
  const [fileKey,setFileKey]=useState(0)
+ const [jobs,setJobs]=useState([])
+ const [model,setModel]=useState(null)
+ const [acting,setActing]=useState('')
+ const loadModel=()=>api('/admin/data/forecast-model',{silent:true}).then(setModel).catch(()=>{})
+ useEffect(()=>{loadModel()},[])
+ useEffect(()=>{if(!model?.models?.some(m=>m.updating))return;const t=setInterval(loadModel,8000);return()=>clearInterval(t)},[model])
+ const toggleUse=async item=>{
+   setActing(item.id)
+   try{
+     const r=await api(`/admin/data/pdf-imports/${item.id}/${item.in_predictions?'stop-using':'use-in-predictions'}`,{method:'POST',body:{}})
+     notify.success(item.in_predictions?(r.restored_previous?'Stopped. The earlier list is back in use.':'Stopped using this list.'):`${Number(r.records).toLocaleString('en-IN')} cutoffs added to predictions. The model is updating.`)
+     await load(); loadModel()
+   }catch(e){notify.error(e.message)}finally{setActing('')}
+ }
 
  const load=async()=>{
    try{
-     setItems(await api('/admin/data/pdf-imports'))
+     const [list,running]=await Promise.all([api('/admin/data/pdf-imports',{silent:true}),api('/admin/data/pdf-imports/jobs',{silent:true})])
+     setItems(list); setJobs(running)
    }catch(e){
      setError(e.message)
    }
  }
 
  useEffect(()=>{load()},[])
+ // While a PDF is being read (a minute or two), check every few seconds.
+ const reading=jobs.some(j=>j.status==='processing')
+ useEffect(()=>{
+   if(!reading)return
+   const t=setInterval(async()=>{
+     try{
+       const next=await api('/admin/data/pdf-imports/jobs',{silent:true})
+       const done=jobs.filter(j=>j.status==='processing'&&!next.some(n=>n.id===j.id&&n.status==='processing'))
+       for(const j of done){const failed=next.find(n=>n.id===j.id&&n.status==='failed'); failed?notify.error(j.filename+': '+(failed.errors[0]||'could not be read')):notify.success(j.filename+' is ready')}
+       if(done.length)await load(); else setJobs(next)
+     }catch{}
+   },4000)
+   return()=>clearInterval(t)
+ },[reading,jobs])
 
  const upload=async e=>{
    e.preventDefault()
@@ -56,11 +85,10 @@ export default function AdminDataIntegrity(){
        method:'POST',body
      })
 
-     setResult(response)
      setFile(null)
      setFileKey(x=>x+1)
 
-     notify.success('PDF processed and staged')
+     notify.success(response.filename+' uploaded. Reading it takes a minute or two.')
 
      await load()
 
@@ -80,7 +108,7 @@ export default function AdminDataIntegrity(){
 
    <p className="muted">
      Upload official KEA or COMEDK cutoff documents.
-     EduGuide extracts and validates admission records automatically.
+     Namma College extracts and validates admission records automatically.
    </p>
 
    <form onSubmit={upload}
@@ -227,6 +255,23 @@ export default function AdminDataIntegrity(){
 
    </section>}
 
+   {jobs.length>0&&<><h3>Being read</h3>
+   {jobs.map(j=><section className="admin-panel" key={j.id} style={{padding:16,margin:'12px 0'}}>
+     <strong>{j.filename}</strong>
+     <p role="status">{j.status==='processing'?'Reading the PDF and checking every rank. This takes a minute or two; you can leave this page.':'Could not be read: '+(j.errors[0]||'unknown problem')}</p>
+   </section>)}</>}
+
+   {model&&<section className="ds-model" aria-labelledby="ds-model-h">
+     <div className="ds-model-head"><h3 id="ds-model-h">Prediction model</h3>
+       <Button variant="secondary" size="sm" onClick={async()=>{await api('/admin/data/forecast-model/retrain',{method:'POST',body:{}});notify.success('Updating the model. This takes a minute or two.');loadModel()}}>Update now</Button></div>
+     <p className="muted">It updates itself whenever cutoffs are added. Each score is how far off it was, typically, when it predicted a past season it had not seen. "Before the round" uses earlier years only; "after the previous round" also uses that season's earlier round.</p>
+     <div className="ds-model-grid">{model.models.map(m=><div key={m.exam+m.quota}>
+       <b>{m.exam}{m.exam==='KCET'?(m.quota==='HK'?' · Kalyana Karnataka':' · General'):''}</b>
+       <small>{m.updating?'Updating…':m.years.length?`Learnt from ${m.years[0]}–${m.years[m.years.length-1]}, checked on ${m.checked_on.join(', ')}`:'Not trained yet'}</small>
+       <table><tbody>{m.scores.map(s=><tr key={s.mode+s.round}><td>Round {s.round}</td><td>{s.mode==='in'?'after the previous round':'before the round'}</td><td>±{s.typical_error_percent}%</td></tr>)}</tbody></table>
+     </div>)}</div>
+   </section>}
+
    <h3>Previously uploaded PDFs</h3>
 
    {!items.length&&<p className="muted">
@@ -246,9 +291,13 @@ export default function AdminDataIntegrity(){
        <p>{Number(item.records).toLocaleString('en-IN')} records
          {' '}· {item.technical_validation}</p>
 
-       <p>{item.status==='pdf_candidate'
-         ?'Extraction passed — source authorization pending'
-         :'Staged with unresolved issues'}</p>
+       <div className="ds-use">
+         {item.in_predictions
+           ?<><span className="ac-pill ac-pill-ok">Used in predictions</span><Button variant="secondary" size="sm" loading={acting===item.id} onClick={()=>toggleUse(item)}>Stop using</Button></>
+           :items.some(o=>o.id!==item.id&&o.in_predictions&&o.exam===item.exam&&o.year===item.year&&o.round_no===item.round_no&&o.quota===item.quota)
+           ?<><span className="ac-pill">Same round as a list in use</span><Button variant="secondary" size="sm" loading={acting===item.id} onClick={()=>toggleUse(item)} title="Only one list per exam, year, round and quota is used. This swaps it in.">Use this one instead</Button></>
+           :<><span className="ac-pill ac-pill-warn">Not used in predictions</span><Button size="sm" loading={acting===item.id} onClick={()=>toggleUse(item)}>Use in predictions</Button></>}
+       </div>
 
        <details>
          <summary>Validation details</summary>

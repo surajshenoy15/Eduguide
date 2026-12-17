@@ -1,5 +1,5 @@
 /* =========================================================================
-   EduGuide — "Apple-grade" theme layer (Dec 2026). Loaded last.
+   Namma College — "Apple-grade" theme layer (Dec 2026). Loaded last.
    Neutral system greys, one blue accent, the platform's own typeface,
    pill buttons, inset-grouped white surfaces on a soft grey ground, and a
    translucent bar. Selectors are prefixed with `html body` so this layer
@@ -263,3 +263,6 @@ html body [data-sonner-toaster] { z-index: 2000; }
 html body [data-sonner-toaster][data-x-position="right"][data-y-position="top"] { top: 68px !important; right: 20px !important; bottom: auto !important; }
 @media (max-width: 600px) { html body [data-sonner-toaster][data-x-position="right"][data-y-position="top"] { top: 60px !important; right: 12px !important; left: 12px !important; width: auto; } }
 @media (min-width: 700px) { html body .eg-footer .eg-footer-bottom { padding-right: 76px; } }
+
+/* Nothing may widen the page sideways on phones (the chat button's pulse ring did). `clip` keeps sticky headers working. */
+html, html body { overflow-x: clip; }

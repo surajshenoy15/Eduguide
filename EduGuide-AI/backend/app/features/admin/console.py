@@ -212,6 +212,39 @@ class PriceChange(BaseModel):
     note: str = Field(default="", max_length=200)
 
 
+@router.get("/career-clicks")
+def career_clicks(window: str | None = "7d", kind: str | None = None, q: str | None = Query(None, max_length=120),
+                  db: Session = Depends(get_db), me: User = Depends(admin_user)):
+    """Who opened which job, internship, paper or news link, from where."""
+    from app.core.activity import flush
+    from app.core.models import ActivityLog
+    flush(1.5)
+    query = select(ActivityLog).where(ActivityLog.category == "outbound")
+    if since := _since(window):
+        query = query.where(ActivityLog.created_at >= since)
+    if kind:
+        query = query.where(ActivityLog.event == "opened_" + kind)
+    if q:
+        like = f"%{q.strip()}%"
+        query = query.where(or_(ActivityLog.message.ilike(like), ActivityLog.actor_email.ilike(like), ActivityLog.resource.ilike(like)))
+    rows = db.scalars(query.order_by(ActivityLog.created_at.desc()).limit(500)).all()
+    top = {}
+    for r in rows:
+        d = r.details or {}
+        key = d.get("url") or r.resource
+        item = top.setdefault(key, {"title": d.get("title"), "provider": d.get("provider"), "kind": d.get("kind"), "url": key, "opens": 0, "people": set()})
+        item["opens"] += 1
+        item["people"].add(r.actor_email or r.ip or "?")
+    ranked = sorted(top.values(), key=lambda x: -x["opens"])[:15]
+    return {"items": [{"at": _iso(r.created_at), "kind": (r.details or {}).get("kind"), "title": (r.details or {}).get("title"),
+                       "provider": (r.details or {}).get("provider"), "url": (r.details or {}).get("url"), "domain": (r.details or {}).get("domain"),
+                       "stage": (r.details or {}).get("stage"), "job_location": (r.details or {}).get("location"),
+                       "who": r.actor_email, "ip": r.ip, "device": r.device, "location": r.location} for r in rows],
+            "top": [{**x, "people": len(x["people"])} for x in ranked],
+            "totals": {"opens": len(rows), "people": len({r.actor_email or r.ip for r in rows}),
+                       "signed_in": len({r.actor_email for r in rows if r.actor_email})}}
+
+
 @router.get("/pricing")
 def pricing(db: Session = Depends(get_db), me: User = Depends(admin_user)):
     rows = db.execute(select(AuditLog, User.email).join(User, User.id == AuditLog.actor_id, isouter=True)

@@ -1,4 +1,4 @@
-"""Grounds college questions in EduGuide's 2025 Round 1 closing-rank records.
+"""Grounds college questions in Namma College's 2025 Round 1 closing-rank records.
 
 `analyse(question, prior_user_messages)` works out what the visitor is asking:
 

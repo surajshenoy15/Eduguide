@@ -54,3 +54,4 @@ html body .un-go { width: 100%; border-radius: 12px !important; font-weight: 600
 @media (max-width: 700px) { .sf { grid-template-columns: minmax(0, 1fr); gap: 18px; padding: 20px 18px; border-radius: 20px; } .un-card { border-radius: 20px; } }
 html body .si-title { margin: 0 0 6px; font-size: 26px; line-height: 1.15; }
 .si-sub { margin-bottom: 20px; }
+html body .un-go:disabled { opacity: 1 !important; background: #d9d9d9 !important; border-color: #d9d9d9 !important; color: #6b6b6b !important; cursor: not-allowed; }

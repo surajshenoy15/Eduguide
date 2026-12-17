@@ -14,7 +14,7 @@ export default function MyList({report, rows, move, remove, open, goPart, compar
     setSaving(true); setError('')
     try {
       const file = await api(`/reports/${report.id}/list-pdf`, {method: 'POST', body: {programme_ids: rows.map(r => r.id)}, raw: true})
-      await saveFile(file, 'EduGuide-my-list.pdf')
+      await saveFile(file, 'NammaCollege-my-list.pdf')
       say('Your list is saved as a PDF')
     } catch (e) { setError(e.message) } finally { setSaving(false) }
   }

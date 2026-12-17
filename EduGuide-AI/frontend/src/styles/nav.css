@@ -55,3 +55,33 @@ body.gn-locked{overflow:hidden}
 html body .empty-state > p { color: #424242; }
 
 @media (min-width:901px) and (max-width:1120px){.gn-email{display:none}}
+/* simple bar (checkout pages): brand left, account right */
+.gn-bar > .gn-end:only-of-type{margin-left:auto}
+.gn-bar .brand + .gn-end{margin-left:auto}
+.gn-account{gap:10px}
+.gn-account .gn-email{max-width:220px}
+
+/* Footer (v5): aligned with the header, black to the bottom of the window on short pages. */
+.nc-foot{background:#111;color:#a8a8a8;margin-top:64px;box-shadow:0 100vh 0 100vh #111}
+.nc-foot-in{width:min(1080px,calc(100% - 40px));margin:0 auto;padding:48px 0 28px}
+.nc-foot-top{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,2fr);gap:48px}
+.nc-foot .brand{color:#fff !important}
+html body .nc-foot .brand span,html body .nc-foot .brand .brand-ai{color:#fff !important}
+html body .nc-foot .brand .brand-ai{color:#9a9a9a !important}
+html body .nc-foot .brand .brand-icon{background:#fff !important;color:#111 !important}
+.nc-foot-brand p{margin:14px 0 0;max-width:340px;font-size:14px;line-height:1.6;color:#a8a8a8}
+.nc-foot-cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
+.nc-foot-cols div{display:flex;flex-direction:column;gap:10px}
+html body .nc-foot h4{margin:0 0 4px;font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#fff}
+html body .nc-foot a{width:fit-content;font-size:14px;color:#c8c8c8 !important;text-decoration:none}
+html body .nc-foot a:hover{color:#fff !important;text-decoration:underline;text-underline-offset:3px}
+.nc-foot-bottom{display:flex;justify-content:space-between;gap:12px 24px;flex-wrap:wrap;margin-top:40px;padding-top:20px;border-top:1px solid rgba(255,255,255,.12);font-size:13px;color:#8f8f8f}
+@media (max-width:760px){.nc-foot-top{grid-template-columns:1fr;gap:32px}.nc-foot-in{width:calc(100% - 32px);padding-top:40px}}
+@media (max-width:460px){.nc-foot-cols{grid-template-columns:1fr 1fr}}
+@media print{.nc-foot{display:none}}
+
+/* Header links never wrap; the email hides before anything gets crowded. */
+.gn-link{white-space:nowrap}
+.gn-links{flex:none}
+@media (min-width:901px) and (max-width:1240px){.gn-email{display:none}}
+@media (min-width:901px) and (max-width:1000px){.gn-link{padding:0 8px}.gn-tag{display:none}}

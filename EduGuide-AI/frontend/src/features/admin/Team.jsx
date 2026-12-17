@@ -74,7 +74,7 @@ function AddPerson({open, all, defaults, onClose, onAdded}) {
     catch (err) { setError(err.message) } finally { setBusy(false) }
   }
   return <Modal open={open} onClose={() => !busy && onClose()} title="Add person"><form className="ac-modal-form" onSubmit={submit}>
-    <h2>Add person</h2><p>They get an email with a link to choose their own password. If they also use EduGuide as a student with this email, that account stays separate.</p>
+    <h2>Add person</h2><p>They get an email with a link to choose their own password. If they also use Namma College as a student with this email, that account stays separate.</p>
     <Field label="Name"><input required minLength={2} maxLength={120} autoFocus className="input" value={form.name} onChange={e => setForm({...form, name: e.target.value})}/></Field>
     <Field label="Work email"><input required type="email" className="input" value={form.email} onChange={e => setForm({...form, email: e.target.value})}/></Field>
     <RolePicker value={form.role} onChange={role => setForm({...form, role})}/>

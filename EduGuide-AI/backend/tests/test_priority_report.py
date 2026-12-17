@@ -59,7 +59,7 @@ def test_report_email_lists_top_picks_and_portal():
     subject, html, text = report_ready_email('https://eduguide.example/report/1', p, priority_plan(p)['top'])
     assert 'KCET' in subject
     assert 'meta charset="utf-8"' in html
-    assert 'KEA option-entry' in html and 'Reach' in html
+    assert 'KEA option entry' in html and 'Reach' in html
     assert '1. ' in text and 'https://eduguide.example/report/1' in text
 
 

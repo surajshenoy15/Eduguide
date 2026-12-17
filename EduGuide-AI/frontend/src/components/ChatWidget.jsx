@@ -6,7 +6,7 @@ import './chat-widget.css'
 
 const STORAGE_KEY = 'eduguide-assistant-v1'
 const TIMEOUT_MS = 30000
-const GREETING = {role: 'assistant', content: "Hi! I'm the **EduGuide assistant**.\nAsk me anything about KCET/COMEDK admissions, choosing a branch, careers, or using EduGuide."}
+const GREETING = {role: 'assistant', content: "Hi! I'm the **Namma College assistant**.\nAsk me anything about KCET/COMEDK admissions, choosing a branch, careers, or using Namma College."}
 const SUGGESTIONS = [
   'How do I find my colleges?',
   'What do Safer, Target and Reach mean?',
@@ -144,11 +144,11 @@ export default function ChatWidget() {
   const showSuggestions = messages.length === 1 && !busy
 
   return <div className={'egc ' + (open ? 'egc-open' : '')}>
-    {open && <section className="egc-panel" role="dialog" aria-label="EduGuide assistant">
+    {open && <section className="egc-panel" role="dialog" aria-label="Namma College assistant">
       <header className="egc-head">
         <div className="egc-avatar"><GraduationCap size={18}/></div>
         <div className="egc-title">
-          <strong>EduGuide Assistant</strong>
+          <strong>Namma College Assistant</strong>
           <span><i className="egc-dot"/>Online · replies in seconds</span>
         </div>
         <button className="egc-icon" onClick={reset} title="New conversation" aria-label="New conversation"><RotateCcw size={16}/></button>
@@ -180,10 +180,10 @@ export default function ChatWidget() {
     </section>}
 
     <button className="egc-launcher" onClick={() => setOpen(o => !o)}
-      aria-label={open ? 'Close assistant' : 'Open EduGuide assistant'} aria-expanded={open}>
+      aria-label={open ? 'Close assistant' : 'Open Namma College assistant'} aria-expanded={open}>
       {open ? <X size={24}/> : <MessageCircle size={25}/>}
       {!open && unread && <span className="egc-badge"/>}
-      {!open && <span className="egc-hint">Ask EduGuide AI</span>}
+      {!open && <span className="egc-hint">Ask Namma College</span>}
     </button>
   </div>
 }

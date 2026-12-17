@@ -241,3 +241,18 @@ def test_nirf_201_to_300_matches_the_official_list():
                  "JSS Science and Technology University-Mysuru", "P E S College of Engineering, Mandya",
                  "Presidency University, Bengaluru", "REVA University, Bangalore"):
         assert college_facts("KCET", {"college_code": "X", "college": name})["nirf"]["band"] == "201 to 300", name
+
+
+def test_opened_career_links_reach_the_console(client):
+    client.cookies.clear()
+    student_login(client, "jobseeker@example.org")
+    job = {"kind": "job", "title": "Graduate Engineer", "provider": "Acme", "url": "https://acme.example/jobs/1", "stage": "entry_level"}
+    assert client.post(f"{API}/career/opened", json=job).status_code == 204
+    client.cookies.clear()
+    assert client.post(f"{API}/career/opened", json={**job, "kind": "research", "title": "A paper", "url": "https://doi.org/10.1/x"}).status_code == 204
+    assert client.post(f"{API}/career/opened", json={**job, "url": "javascript:alert(1)"}).status_code == 422
+    root(client)
+    data = client.get(f"{API}/admin/career-clicks").json()
+    mine = [r for r in data["items"] if r["url"] == job["url"]]
+    assert mine and mine[0]["who"] == "jobseeker@example.org" and mine[0]["device"]
+    assert any(r["kind"] == "research" and r["who"] is None for r in data["items"])

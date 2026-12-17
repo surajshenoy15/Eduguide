@@ -5,7 +5,7 @@ Provider order (ASSISTANT_PROVIDER=auto):
   2. Qwen through Ollama, when OLLAMA_URL is set
   3. Built-in knowledge base (instant, offline)
 
-College questions ("RVCE ECE vs MSRIT CSE") are grounded in EduGuide's 2025
+College questions ("RVCE ECE vs MSRIT CSE") are grounded in Namma College's 2025
 closing-rank records: the exact numbers are streamed to the visitor first,
 then the model explains them. If a model fails or doesn't start answering
 within the latency budget, the visitor gets the offline answer instead.
@@ -37,8 +37,8 @@ RATE_LIMIT = 20  # requests per IP per minute
 _hits: dict[str, deque] = defaultdict(deque)
 
 SYSTEM_PROMPT = (
-    'You are EduGuide AI, a friendly, knowledgeable assistant for Indian engineering aspirants, shown as a '
-    'chat bubble on the EduGuide website. Answer ANY question the visitor asks — colleges, branches, KCET/COMEDK '
+    'You are Namma College, a friendly, knowledgeable assistant for Indian engineering aspirants, shown as a '
+    'chat bubble on the Namma College website. Answer ANY question the visitor asks — colleges, branches, KCET/COMEDK '
     'counselling, careers, placements, coding, study help, or general knowledge — accurately and helpfully, '
     'like a capable general assistant.\n\n'
     'Style: lead with the direct answer, then at most 3-4 short bullets. Keep replies under 120 words unless '
@@ -63,7 +63,7 @@ def _system() -> str:
 # Small local models ramble and drift; keep them short and on-topic.
 QWEN_BREVITY = (
     '\n\nIMPORTANT: keep the entire reply under 90 words: one direct sentence, then at most 3 short '
-    'bullets. Only mention KCET, COMEDK or EduGuide when the question is about admissions or this website. '
+    'bullets. Only mention KCET, COMEDK or Namma College when the question is about admissions or this website. '
     'Never invent organisations, numbers or sources.'
 )
 
@@ -380,7 +380,7 @@ async def _answer(messages: list[dict], prior: list[str] | None = None):
         system += ('\n\nCollege data (already shown to the visitor, do not repeat the numbers):\n' + shown +
                    (f'\nVisitor: {ctx.exam} rank {ctx.rank:,}, category {ctx.category}.' if ctx.rank else ''))
     elif ctx.mode == 'unknown':
-        system += (f'\n\nThe visitor asked about "{ctx.unknown}", which is not in EduGuide\'s 2025 KCET/COMEDK '
+        system += (f'\n\nThe visitor asked about "{ctx.unknown}", which is not in Namma College\'s 2025 KCET/COMEDK '
                    'records. Say so briefly; if you recognise the college, share general guidance without '
                    'inventing cutoff ranks.')
     stream = _claude_stream(system, messages) if mode == 'claude' else _qwen_stream(system, messages)

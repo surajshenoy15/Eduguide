@@ -65,3 +65,4 @@ html body .rw-search input:focus, html body .rw-search input:focus-visible { bor
 /* messages sit top right, like everywhere else */
 html body .rw-toast { left: auto; right: 20px; top: 68px; bottom: auto; transform: none; z-index: 2000; }
 @media (max-width: 720px) { html body .rw-toast { left: 12px; right: 12px; top: 60px; justify-content: space-between; } .rw-facts > div { grid-template-columns: 1fr; gap: 0; } }
+.rw-note { margin: 0 0 14px; padding: 12px 14px; border-left: 3px solid #111; border-radius: 4px 12px 12px 4px; background: #fff; font-size: 15px; line-height: 1.5; color: #333; }

@@ -28,7 +28,11 @@ def _cycle():
               level="warning" if failed else "info",
               details={**{k: v for k, v in summary.items() if isinstance(v, (int, float, str, bool))},
                        "failed_sources": failed[:30]})
-    if result.get("status") == "AVAILABLE":
+    global _last_deep
+    # Jobs are collected often; the heavier skill sample and AI roadmaps only every few hours.
+    deep_due = time.monotonic() - _last_deep >= max(1, get_settings().career_refresh_hours) * 3600
+    if result.get("status") == "AVAILABLE" and deep_due:
+        _last_deep = time.monotonic()
         try:
             from .career_market import refresh_skill_sample
             refresh_skill_sample()
@@ -42,8 +46,11 @@ def _cycle():
                 log.warning("career roadmap refresh failed: %s", type(exc).__name__)
 
 
+_last_deep = float('-inf')
+
+
 def _loop():
-    interval = max(1, get_settings().career_refresh_hours) * 3600
+    interval = max(2, get_settings().career_refresh_minutes) * 60
     time.sleep(2)  # let the API finish starting
     while True:
         try:

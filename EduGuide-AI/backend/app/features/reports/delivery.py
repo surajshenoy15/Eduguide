@@ -40,7 +40,7 @@ def report_pdf(prediction):
 
 
 def report_filename(prediction):
-    return f"EduGuide-{prediction.exam}-priority-report-{str(prediction.id)[:8]}.pdf"
+    return f"NammaCollege-{prediction.exam}-priority-report-{str(prediction.id)[:8]}.pdf"
 
 
 def _snapshot(prediction):
