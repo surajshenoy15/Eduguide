@@ -1,0 +1,16 @@
+{
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "https://namma-college.onrender.com/api/:path*"
+    },
+    {
+      "source": "/health",
+      "destination": "https://namma-college.onrender.com/health"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ]
+}
