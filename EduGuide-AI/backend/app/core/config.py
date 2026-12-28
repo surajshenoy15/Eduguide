@@ -32,6 +32,7 @@ class Settings(BaseSettings):
     secret_key: str = 'CHANGE_ME_BEFORE_PRODUCTION_32_RANDOM_CHARACTERS'
     frontend_url: str = 'http://localhost:5173'
     cookie_secure: bool = False
+    hosted_test_payment_email: str = ''
     # The console signs staff out after this long without activity, and always after this many hours.
     staff_idle_minutes: int = 60
     staff_session_hours: int = 12

@@ -40,14 +40,24 @@ class OrderInput(BaseModel):
     phone: str = Field(default='', max_length=15)
 
 
-def require_checkout_available():
+def require_checkout_available(user: User):
     if settings.payment_simulated and not settings.local_site:
-        raise HTTPException(503, 'Payments are not set up on this site yet.')
+        allowed = (
+            settings.demo
+            and bool(settings.hosted_test_payment_email.strip())
+            and user.email.lower() ==
+            settings.hosted_test_payment_email.strip().lower()
+        )
 
+        if not allowed:
+            raise HTTPException(
+                503,
+                'Payments are not set up on this site yet.'
+            )
 
 @router.post('/create-order')
 def create_order(body:OrderInput,db:Session=Depends(get_db),user:User=Depends(current_user)):
-    require_checkout_available()
+    require_checkout_available(user)
     if not throttle('order:'+user.id,20,600):
         raise HTTPException(429,'Too many checkout attempts. Try again in 10 minutes.')
     pred_id=body.prediction_id
@@ -177,7 +187,7 @@ def create_order(body:OrderInput,db:Session=Depends(get_db),user:User=Depends(cu
 
 @router.post('/demo/confirm/{order_id}')
 def confirm_demo(order_id:str,db:Session=Depends(get_db),user:User=Depends(current_user)):
-    require_checkout_available()
+    require_checkout_available(user)
     if not settings.payment_simulated:
         raise HTTPException(404,'Not available')
     payment=db.scalar(select(Payment).where(Payment.order_id==order_id,Payment.user_id==user.id))
